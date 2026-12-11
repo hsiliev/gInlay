@@ -58,3 +58,7 @@ preview, Undo / Redo, **Text**, **Image**, **Files and folders**, and sheet navi
     PYTHONPATH=. /usr/bin/python3 tests/test_scan.py        # also test_effects.py, test_drives.py
     PYTHONPATH=. /usr/bin/python3 tests/shot.py /tmp/ui     # screenshots of the Ready and editor pages
     PYTHONPATH=. /usr/bin/python3 tests/render_png.py out.png /path/to/a/folder slimline
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).

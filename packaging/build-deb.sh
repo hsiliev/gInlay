@@ -10,6 +10,7 @@ cp -r ginlay main.py "$R/usr/lib/ginlay/"
 find "$R" -name __pycache__ -prune -exec rm -rf {} +
 printf '#!/bin/sh\nexec /usr/bin/python3 /usr/lib/ginlay/main.py "$@"\n' > "$R/usr/bin/ginlay"
 chmod 755 "$R/usr/bin/ginlay"
+mkdir -p "$R/usr/share/doc/ginlay"; cp LICENSE "$R/usr/share/doc/ginlay/copyright"
 cp packaging/org.ginlay.GInlay.desktop "$R/usr/share/applications/"
 sed "s/@VERSION@/$V/" packaging/control > "$R/DEBIAN/control"
 find "$R" -type d -exec chmod 755 {} +
