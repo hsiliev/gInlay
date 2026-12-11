@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=gInlay
+Comment=CD/DVD label designer and printer
+Exec=ginlay %f
+Terminal=false
+Categories=Graphics;Utility;

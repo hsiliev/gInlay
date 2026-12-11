@@ -1,0 +1,5 @@
+
+# Local tools and reference material, not part of the project
+sample/
+__pycache__/
+build/
