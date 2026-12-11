@@ -2,6 +2,10 @@
 
 CD/DVD label designer and printer for Linux (GTK3 + Cairo).
 
+> **Vibe-coded:** this app was built almost entirely by prompting an AI coding assistant
+> (Claude Code), with a human steering and testing, not hand-written line by line. Expect rough
+> edges, and review the code before relying on it.
+
 ![gInlay editing a standard case insert, with sample data](docs/screenshot.png)
 
 ## Install
