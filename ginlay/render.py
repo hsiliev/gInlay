@@ -215,21 +215,23 @@ def _crop_rect(cr, x, y, w, h, shapes):
     cr.stroke()
 
 
-def _draw_frames(cr, label: Label, panels):
+def _draw_frames(cr, label: Label, panels, with_back: bool = True):
     f = label.fmt
     cr.set_source_rgb(0, 0, 0)
     cr.set_line_width(HAIR)
     if label.kind == "standard":
         back, front = panels
         sw = f.spine_width * PT
-        cr.rectangle(back.x, back.y, back.w, back.h)
+        if with_back:
+            cr.rectangle(back.x, back.y, back.w, back.h)
         cr.rectangle(front.x, front.y, front.w, front.h)
-        for x in (back.x + sw, back.x + back.w - sw):
-            cr.move_to(x, back.y)
-            cr.line_to(x, back.y + back.h)
+        if with_back:
+            for x in (back.x + sw, back.x + back.w - sw):
+                cr.move_to(x, back.y)
+                cr.line_to(x, back.y + back.h)
         cr.stroke()
         if label.crop_marks:
-            shapes = [(r.x, r.y, r.w, r.h) for r in (back, front)]
+            shapes = [(r.x, r.y, r.w, r.h) for r in ((back, front) if with_back else (front,))]
             for r in shapes:
                 _crop_rect(cr, *r, shapes)
     elif label.kind == "slimline":
@@ -295,7 +297,11 @@ def panel_chunks(label: Label, panels, page: int = 0) -> list[tuple[Panel, list]
     """Which entries go on which panel for one sheet. Normally every panel repeats the same entries. When the top
     (back) panel is the second page, the bottom (front) panel is filled first and the list carries on at the top."""
     cap = capacity(label)
-    chunk = label.visible_entries()[page * cap:(page + 1) * cap]
+    entries = label.visible_entries()
+    chunk = entries[page * cap:(page + 1) * cap]
+    if label.kind == "standard" and label.back_mode != "continue":
+        back, front = panels                   # there is only one back: it is on the first sheet, later sheets are fronts
+        return [(back, chunk)] * (page == 0) + [(front, chunk)]
     if not (label.kind == "standard" and label.back_mode == "continue"):
         return [(p, chunk) for p in panels]
     out = []
@@ -565,13 +571,16 @@ def draw_label(cr, label: Label, page: int = 0) -> None:
     for it in items:
         if it.kind == "image" and it.background:
             _draw_background(cr, it, panels)
-    _draw_frames(cr, label, panels)
-    _draw_rules(cr, label, panels)
+    only_front = label.kind == "standard" and label.back_mode != "continue" and not first
+    shown = panels[1:] if only_front else panels      # a second sheet never carries a second back
+    _draw_frames(cr, label, panels, with_back=not only_front)
+    _draw_rules(cr, label, shown)
     for it in items:
         if it.layer == "below" and not (it.kind == "image" and it.background):
             _draw_item(cr, it)
     _draw_entries(cr, label, panels, page)
-    _draw_spines(cr, label, panels)
+    if not only_front:
+        _draw_spines(cr, label, panels)
     if first:
         _draw_comment(cr, label, panels)
     for it in items:

@@ -53,3 +53,11 @@ assert by["front"][0].name == "f0" and len(by["front"]) == len(pn[1].slots)
 assert by["back"][0].name == f"f{len(pn[1].slots)}"
 Lc.back_mode = "same"; assert all(part[0].name == "f0" for _p, part in _r.panel_chunks(Lc, pn))
 print("top side second page: all checks passed")
+
+# --- standard case, back repeats front: a second sheet is the front only, never a second back
+Lf = _Lb(kind="standard"); Lf.entries = [_E(f"f{i}") for i in range(100)]
+pn = _r.build_panels(Lf)
+assert _r.page_count(Lf) == 2
+assert [p.name for p, _ in _r.panel_chunks(Lf, pn, 0)] == ["back", "front"]
+assert [p.name for p, _ in _r.panel_chunks(Lf, pn, 1)] == ["front"]
+print("front-only second sheet: all checks passed")
