@@ -2,7 +2,19 @@
 
 CD/DVD label designer and printer for Linux (GTK3 + Cairo).
 
-## Run
+![gInlay editing a standard case insert, with sample data](docs/screenshot.png)
+
+## Install
+
+A Debian/Ubuntu package (`.deb`) is attached to every
+[release](https://github.com/hsiliev/gInlay/releases). Download it and install with:
+
+    sudo apt install ./ginlay_<version>_all.deb
+
+It pulls in the GTK dependencies and adds `ginlay` to the command line and the app menu.
+Build it yourself with `packaging/build-deb.sh <version>`.
+
+## Run from source
 
     /usr/bin/python3 main.py [label.ginlay]
 

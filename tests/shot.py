@@ -19,9 +19,16 @@ class T(App):
         super().__init__(); self.set_flags(Gio.ApplicationFlags.NON_UNIQUE)
     def do_activate(self):
         win = Window(self); win.resize(int(os.environ.get("W", 1100)), int(os.environ.get("H", 740))); win.present(); grab(win, sys.argv[1] + "_ready.png")
-        root = os.path.join(tempfile.mkdtemp(), "Backup 2026"); os.makedirs(root + "/photos/trip")
-        for n, sz in (("notes.txt", 2000), ("photos/a.jpg", 3_000_000), ("photos/trip/b.jpg", 2_000_000), ("report.pdf", 450_000)):
-            open(os.path.join(root, n), "wb").write(b"x" * sz)
+        root = os.path.join(tempfile.mkdtemp(), "Holiday Backup 2026")
+        files = (("Photos/Italy/IMG_0001.jpg", 3_200_000), ("Photos/Italy/IMG_0002.jpg", 2_900_000),
+                 ("Photos/Italy/IMG_0003.jpg", 3_100_000), ("Photos/Norway/fjord.jpg", 4_000_000),
+                 ("Photos/Norway/aurora.jpg", 3_600_000), ("Videos/boat_trip.mp4", 220_000_000),
+                 ("Videos/sunset.mp4", 90_000_000), ("Documents/itinerary.pdf", 450_000),
+                 ("Documents/tickets.pdf", 380_000), ("Documents/budget.ods", 52_000),
+                 ("Music/playlist.m3u", 2_000), ("notes.txt", 2_000), ("README.md", 1_200))
+        for n, sz in files:
+            os.makedirs(os.path.dirname(os.path.join(root, n)), exist_ok=True)
+            open(os.path.join(root, n), "wb").truncate(sz)   # sparse: real size, no disk use
         win.do_scan(root); win.label.initials = "BK"; grab(win, sys.argv[1] + "_editor.png")
         self.quit()
 T().run([])
