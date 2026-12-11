@@ -124,6 +124,22 @@ def _rows_for(label: Label, height_in: float, reserve_in: float) -> int:
     return max(1, int((height_in - label.first_row_offset - reserve_in) / label.row_pitch) + 1)
 
 
+def _front_panel(label: Label, fy: float) -> Panel:
+    f = label.fmt
+    fw, fh = f.front_width * PT, f.front_height * PT
+    fx = f.x * PT + (f.back_width * PT - fw) / 2
+    slots, divs, _first, _last = _column_slots(label, fx, fy, fw, fh, f.front_rows)
+    return Panel("front", fx, fy, fw, fh, slots, divs)
+
+
+def extra_fronts(label: Label) -> list[Panel]:
+    """Fronts on a second or later sheet: stacked from where the back sits on the first sheet, as many as fit."""
+    f = label.fmt
+    top, fh = f.y * PT, f.front_height * PT
+    n = max(1, int((PAGE[1] - top) // fh))
+    return [_front_panel(label, top + i * fh) for i in range(n)]
+
+
 def build_panels(label: Label) -> list[Panel]:
     f, k = label.fmt, label.kind
     pitch = label.row_pitch * PT
@@ -135,10 +151,7 @@ def build_panels(label: Label) -> list[Panel]:
         slots, divs, _first, last = _column_slots(label, bx + sw, by, bw - 2 * sw, bh, rows)
         back = Panel("back", bx, by, bw, bh, slots, divs,
                      comment=(bx + sw, last, bw - 2 * sw, by + bh - last) if comment else None)
-        fw, fh = f.front_width * PT, f.front_height * PT
-        fx, fy = bx + (bw - fw) / 2, by + bh
-        slots, divs, _first, _last = _column_slots(label, fx, fy, fw, fh, f.front_rows)
-        return [back, Panel("front", fx, fy, fw, fh, slots, divs)]
+        return [back, _front_panel(label, by + bh)]
     if k == "slimline":
         x0, y0 = f.x * PT, f.y * PT
         bw, bh = f.body_width * PT, f.body_height * PT
@@ -220,18 +233,20 @@ def _draw_frames(cr, label: Label, panels, with_back: bool = True):
     cr.set_source_rgb(0, 0, 0)
     cr.set_line_width(HAIR)
     if label.kind == "standard":
-        back, front = panels
+        back, front = panels[0], panels[-1]
+        fronts = panels if not with_back else [front]
         sw = f.spine_width * PT
         if with_back:
             cr.rectangle(back.x, back.y, back.w, back.h)
-        cr.rectangle(front.x, front.y, front.w, front.h)
+        for fr in fronts:
+            cr.rectangle(fr.x, fr.y, fr.w, fr.h)
         if with_back:
             for x in (back.x + sw, back.x + back.w - sw):
                 cr.move_to(x, back.y)
                 cr.line_to(x, back.y + back.h)
         cr.stroke()
         if label.crop_marks:
-            shapes = [(r.x, r.y, r.w, r.h) for r in ((back, front) if with_back else (front,))]
+            shapes = [(r.x, r.y, r.w, r.h) for r in ((back, front) if with_back else fronts)]
             for r in shapes:
                 _crop_rect(cr, *r, shapes)
     elif label.kind == "slimline":
@@ -301,7 +316,12 @@ def panel_chunks(label: Label, panels, page: int = 0) -> list[tuple[Panel, list]
     chunk = entries[page * cap:(page + 1) * cap]
     if label.kind == "standard" and label.back_mode != "continue":
         back, front = panels                   # there is only one back: it is on the first sheet, later sheets are fronts
-        return [(back, chunk)] * (page == 0) + [(front, chunk)]
+        if page == 0:
+            return [(back, entries[:cap]), (front, entries[:cap])]
+        fronts = extra_fronts(label)
+        first = 1 + (page - 1) * len(fronts)   # fronts counted from the one on the first sheet
+        return [(p, entries[(first + i) * cap:(first + i + 1) * cap]) for i, p in enumerate(fronts)
+                if entries[(first + i) * cap:(first + i + 1) * cap]]
     if not (label.kind == "standard" and label.back_mode == "continue"):
         return [(p, chunk) for p in panels]
     out = []
@@ -559,7 +579,11 @@ def _draw_item(cr, it: Item):
 def page_count(label: Label) -> int:
     """Sheets needed: entries that do not fit continue on further sheets."""
     cap = capacity(label)
-    return max(1, -(-len(label.visible_entries()) // cap)) if cap else 1
+    n = len(label.visible_entries())
+    if cap and label.kind == "standard" and label.back_mode != "continue":
+        fronts = -(-n // cap)                  # one front per chunk; the first sheet holds one, later sheets several
+        return 1 + max(0, -(-(fronts - 1) // len(extra_fronts(label))))
+    return max(1, -(-n // cap)) if cap else 1
 
 
 def draw_label(cr, label: Label, page: int = 0) -> None:
@@ -572,9 +596,10 @@ def draw_label(cr, label: Label, page: int = 0) -> None:
         if it.kind == "image" and it.background:
             _draw_background(cr, it, panels)
     only_front = label.kind == "standard" and label.back_mode != "continue" and not first
-    shown = panels[1:] if only_front else panels      # a second sheet never carries a second back
+    if only_front:                                    # a second sheet never carries a second back
+        panels = [p for p, _ in panel_chunks(label, panels, page)]
     _draw_frames(cr, label, panels, with_back=not only_front)
-    _draw_rules(cr, label, shown)
+    _draw_rules(cr, label, panels)
     for it in items:
         if it.layer == "below" and not (it.kind == "image" and it.background):
             _draw_item(cr, it)

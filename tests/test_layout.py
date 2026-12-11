@@ -57,7 +57,12 @@ print("top side second page: all checks passed")
 # --- standard case, back repeats front: a second sheet is the front only, never a second back
 Lf = _Lb(kind="standard"); Lf.entries = [_E(f"f{i}") for i in range(100)]
 pn = _r.build_panels(Lf)
-assert _r.page_count(Lf) == 2
+cap = _r.capacity(Lf); assert len(_r.extra_fronts(Lf)) == 2          # two fronts fit under each other
+assert _r.page_count(Lf) == 2                                       # 100 entries = 2 chunks of 56 -> back+front, then one front
 assert [p.name for p, _ in _r.panel_chunks(Lf, pn, 0)] == ["back", "front"]
 assert [p.name for p, _ in _r.panel_chunks(Lf, pn, 1)] == ["front"]
+Lf.entries = [_E(f"f{i}") for i in range(cap * 3 + 1)]              # 4 chunks: sheet 1 = chunk 0, sheet 2 = chunks 1+2, sheet 3 = chunk 3
+assert _r.page_count(Lf) == 3
+assert [len(c) for _, c in _r.panel_chunks(Lf, pn, 1)] == [cap, cap]
+assert [len(c) for _, c in _r.panel_chunks(Lf, pn, 2)] == [1]
 print("front-only second sheet: all checks passed")
