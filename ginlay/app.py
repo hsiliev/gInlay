@@ -996,11 +996,21 @@ class Window(Gtk.ApplicationWindow):
         d.destroy()
 
 
+ICON_PATH = os.path.join(os.path.dirname(__file__), "icons", "org.ginlay.GInlay.svg")
+
+
 class App(Gtk.Application):
     def __init__(self):
         # NON_UNIQUE: every start opens its own window instead of handing over to a running one.
         super().__init__(application_id="org.ginlay.GInlay",
                          flags=Gio.ApplicationFlags.HANDLES_OPEN | Gio.ApplicationFlags.NON_UNIQUE)
+
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        try:                                   # windows get the icon even when it is not installed in a theme
+            Gtk.Window.set_default_icon_from_file(ICON_PATH)
+        except GLib.Error:
+            pass
 
     def do_activate(self):
         (self.props.active_window or Window(self)).present()

@@ -5,12 +5,13 @@ cd "$(dirname "$0")/.."
 V="${1:-0.1.0}"; V="${V#v}"
 R="build/ginlay_${V}_all"
 rm -rf build
-mkdir -p "$R/DEBIAN" "$R/usr/lib/ginlay" "$R/usr/bin" "$R/usr/share/applications"
+mkdir -p "$R/usr/share/icons/hicolor/scalable/apps" "$R/DEBIAN" "$R/usr/lib/ginlay" "$R/usr/bin" "$R/usr/share/applications"
 cp -r ginlay main.py "$R/usr/lib/ginlay/"
 find "$R" -name __pycache__ -prune -exec rm -rf {} +
 printf '#!/bin/sh\nexec /usr/bin/python3 /usr/lib/ginlay/main.py "$@"\n' > "$R/usr/bin/ginlay"
 chmod 755 "$R/usr/bin/ginlay"
 mkdir -p "$R/usr/share/doc/ginlay"; cp LICENSE "$R/usr/share/doc/ginlay/copyright"
+cp ginlay/icons/org.ginlay.GInlay.svg "$R/usr/share/icons/hicolor/scalable/apps/"
 cp packaging/org.ginlay.GInlay.desktop "$R/usr/share/applications/"
 sed "s/@VERSION@/$V/" packaging/control > "$R/DEBIAN/control"
 find "$R" -type d -exec chmod 755 {} +

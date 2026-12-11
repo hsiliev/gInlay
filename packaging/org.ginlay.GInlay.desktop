@@ -3,5 +3,6 @@ Type=Application
 Name=gInlay
 Comment=CD/DVD label designer and printer
 Exec=ginlay %f
+Icon=org.ginlay.GInlay
 Terminal=false
 Categories=Graphics;Utility;
