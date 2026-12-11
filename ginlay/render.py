@@ -596,10 +596,10 @@ def draw_label(cr, label: Label, page: int = 0) -> None:
         if it.kind == "image" and it.background:
             _draw_background(cr, it, panels)
     only_front = label.kind == "standard" and label.back_mode != "continue" and not first
-    if only_front:                                    # a second sheet never carries a second back
-        panels = [p for p, _ in panel_chunks(label, panels, page)]
-    _draw_frames(cr, label, panels, with_back=not only_front)
-    _draw_rules(cr, label, panels)
+    # a second sheet never carries a second back: it shows only the fronts that have entries
+    shown = [p for p, _ in panel_chunks(label, panels, page)] if only_front else panels
+    _draw_frames(cr, label, shown, with_back=not only_front)
+    _draw_rules(cr, label, shown)
     for it in items:
         if it.layer == "below" and not (it.kind == "image" and it.background):
             _draw_item(cr, it)

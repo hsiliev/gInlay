@@ -66,3 +66,11 @@ assert _r.page_count(Lf) == 3
 assert [len(c) for _, c in _r.panel_chunks(Lf, pn, 1)] == [cap, cap]
 assert [len(c) for _, c in _r.panel_chunks(Lf, pn, 2)] == [1]
 print("front-only second sheet: all checks passed")
+
+# --- drawing every sheet must work, also when a later sheet holds a single front (regression)
+import cairo as _cairo
+for n in (100, 150, 200):
+    Ld = _Lb(kind="standard"); Ld.entries = [_E(f"f{i}") for i in range(n)]
+    for pg in range(_r.page_count(Ld)):
+        _r.draw_label(_cairo.Context(_cairo.ImageSurface(_cairo.FORMAT_RGB24, 850, 1100)), Ld, pg)
+print("draw every sheet: all checks passed")
