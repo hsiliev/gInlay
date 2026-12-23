@@ -1,0 +1,119 @@
+--- sheet 1 of 1, 48 entries a sheet
+set_source_rgb 0 0 0
+set_line_width 0.72
+arc 297.64 216.00 167.40 0 6.28
+stroke
+arc 297.64 216.00 54.00 0 6.28
+stroke
+move_to 286.84 216.00
+line_to 308.44 216.00
+move_to 297.64 205.20
+line_to 297.64 226.80
+stroke
+set_source_rgb 0 0 0
+set_line_width 0.38
+move_to 229.01 86.06
+line_to 294.76 86.06
+move_to 210.23 96.88
+line_to 294.76 96.88
+move_to 195.98 107.70
+line_to 294.76 107.70
+move_to 184.52 118.53
+line_to 294.76 118.53
+move_to 175.07 129.35
+line_to 294.76 129.35
+move_to 167.20 140.17
+line_to 294.76 140.17
+move_to 160.62 150.99
+line_to 294.76 150.99
+move_to 155.17 161.81
+line_to 269.19 161.81
+move_to 150.71 172.63
+line_to 254.45 172.63
+move_to 147.16 183.46
+line_to 245.81 183.46
+move_to 144.46 194.28
+line_to 240.42 194.28
+move_to 142.55 205.10
+line_to 237.42 205.10
+move_to 141.42 215.92
+line_to 236.44 215.92
+move_to 141.41 226.74
+line_to 236.44 226.74
+move_to 142.53 237.56
+line_to 237.39 237.56
+move_to 144.42 248.39
+line_to 240.36 248.39
+move_to 147.12 259.21
+line_to 245.71 259.21
+move_to 150.65 270.03
+line_to 254.30 270.03
+move_to 155.10 280.85
+line_to 268.89 280.85
+move_to 160.53 291.67
+line_to 294.76 291.67
+move_to 167.09 302.49
+line_to 294.76 302.49
+move_to 174.95 313.32
+line_to 294.76 313.32
+move_to 184.37 324.14
+line_to 294.76 324.14
+move_to 195.79 334.96
+line_to 294.76 334.96
+move_to 300.52 86.06
+line_to 366.27 86.06
+move_to 300.52 96.88
+line_to 385.04 96.88
+move_to 300.52 107.70
+line_to 399.30 107.70
+move_to 300.52 118.53
+line_to 410.76 118.53
+move_to 300.52 129.35
+line_to 420.20 129.35
+move_to 300.52 140.17
+line_to 428.08 140.17
+move_to 300.52 150.99
+line_to 434.65 150.99
+move_to 326.08 161.81
+line_to 440.11 161.81
+move_to 340.82 172.63
+line_to 444.56 172.63
+move_to 349.47 183.46
+line_to 448.11 183.46
+move_to 354.85 194.28
+line_to 450.82 194.28
+move_to 357.86 205.10
+line_to 452.72 205.10
+move_to 358.84 215.92
+line_to 453.86 215.92
+move_to 358.84 226.74
+line_to 453.87 226.74
+move_to 357.89 237.56
+line_to 452.75 237.56
+move_to 354.91 248.39
+line_to 450.85 248.39
+move_to 349.57 259.21
+line_to 448.16 259.21
+move_to 340.98 270.03
+line_to 444.62 270.03
+move_to 326.38 280.85
+line_to 440.18 280.85
+move_to 300.52 291.67
+line_to 434.74 291.67
+move_to 300.52 302.49
+line_to 428.18 302.49
+move_to 300.52 313.32
+line_to 420.33 313.32
+move_to 300.52 324.14
+line_to 410.91 324.14
+move_to 300.52 334.96
+line_to 399.48 334.96
+stroke
+set_source_rgb 0 0 0
+text 230.01 77.56 ('f0', 'Sans 7', '63.75', 0, True, False)
+set_source_rgb 0 0 0
+text 211.23 88.38 ('f1', 'Sans 7', '82.52', 0, True, False)
+set_source_rgb 0 0 0
+text 196.98 99.20 ('f2', 'Sans 7', '96.78', 0, True, False)
+set_source_rgb 0 0 0
+text 215.51 350.60 ('c', 'Sans 7', '164.26', 1, True, False)

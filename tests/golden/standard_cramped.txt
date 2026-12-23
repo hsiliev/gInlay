@@ -1,0 +1,82 @@
+--- sheet 1 of 1, 6 entries a sheet
+set_source_rgb 0 0 0
+set_line_width 0.72
+rectangle 84.88 45.36 288.00 43.20
+rectangle 120.88 88.56 216.00 79.20
+move_to 102.88 45.36
+line_to 102.88 88.56
+move_to 354.88 45.36
+line_to 354.88 88.56
+stroke
+move_to 71.20 45.36
+line_to 82.00 45.36
+move_to 84.88 31.68
+line_to 84.88 42.48
+move_to 71.20 88.56
+line_to 82.00 88.56
+move_to 84.88 91.44
+line_to 84.88 102.24
+move_to 375.76 45.36
+line_to 386.56 45.36
+move_to 372.88 31.68
+line_to 372.88 42.48
+move_to 375.76 88.56
+line_to 386.56 88.56
+move_to 372.88 91.44
+line_to 372.88 102.24
+stroke
+move_to 107.20 167.76
+line_to 118.00 167.76
+move_to 120.88 170.64
+line_to 120.88 181.44
+move_to 339.76 167.76
+line_to 350.56 167.76
+move_to 336.88 170.64
+line_to 336.88 181.44
+stroke
+set_source_rgb 0 0 0
+set_line_width 0.38
+move_to 110.08 64.08
+line_to 221.68 64.08
+move_to 110.08 74.90
+line_to 221.68 74.90
+move_to 110.08 85.72
+line_to 221.68 85.72
+move_to 236.08 64.08
+line_to 347.68 64.08
+move_to 236.08 74.90
+line_to 347.68 74.90
+move_to 236.08 85.72
+line_to 347.68 85.72
+move_to 228.88 51.12
+line_to 228.88 89.32
+stroke
+move_to 128.08 107.28
+line_to 221.68 107.28
+move_to 128.08 118.10
+line_to 221.68 118.10
+move_to 128.08 128.92
+line_to 221.68 128.92
+move_to 128.08 139.74
+line_to 221.68 139.74
+move_to 236.08 107.28
+line_to 329.68 107.28
+move_to 236.08 118.10
+line_to 329.68 118.10
+move_to 236.08 128.92
+line_to 329.68 128.92
+move_to 236.08 139.74
+line_to 329.68 139.74
+move_to 228.88 94.32
+line_to 228.88 143.34
+stroke
+set_source_rgb 0 0 0
+text 111.08 55.58 ('f0', 'Sans 7', '109.60', 0, True, False)
+set_source_rgb 0 0 0
+text 111.08 66.40 ('f1', 'Sans 7', '109.60', 0, True, False)
+set_source_rgb 0 0 0
+text 129.08 98.78 ('f0', 'Sans 7', '91.60', 0, True, False)
+set_source_rgb 0 0 0
+text 129.08 109.60 ('f1', 'Sans 7', '91.60', 0, True, False)
+set_source_rgb 0 0 0
+text 106.88 85.72 ('2 files in 0', 'Sans 7', '244.00', 1, True, False)

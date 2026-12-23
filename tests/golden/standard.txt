@@ -112,7 +112,7 @@ set_source_rgb 0.50 0.50 0.50
 rectangle 84.88 79.24 18.00 9.36
 fill
 set_source_rgb 1 1 1
-text 84.88 79.92 ('AB', 'Sans Bold 6.5', '18.00', 1, True, False)
+text 84.88 79.92 ('ABC', 'Sans Bold 6.5', '18.00', 1, True, False)
 save
 translate 367.88 51.12
 rotate 1.57
@@ -123,7 +123,7 @@ set_source_rgb 0.50 0.50 0.50
 rectangle 354.88 74.12 18.00 9.36
 fill
 set_source_rgb 1 1 1
-text 354.88 74.80 ('AB', 'Sans Bold 6.5', '18.00', 1, True, False)
+text 354.88 74.80 ('ABC', 'Sans Bold 6.5', '18.00', 1, True, False)
 set_source_rgb 0 0 0
 text 106.88 97.54 ('13 files in 1', 'Sans 7', '244.00', 1, True, False)
 --- sheet 2 of 2, 6 entries a sheet

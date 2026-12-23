@@ -53,8 +53,6 @@ def expand_macros(text: str, label: Label) -> str:
 
 # --------------------------------------------------------------------------- text helpers
 def _desc(font: str, bold: bool = False) -> Pango.FontDescription:
-    if bold and font.endswith(" Bold"):
-        bold = False  # already bold
     desc = Pango.FontDescription(font)
     if bold:
         desc.set_weight(Pango.Weight.BOLD)
@@ -166,11 +164,8 @@ def _ring_row(cx, cy, ro, ri, top, bot):
     """The left and right text slots of one row of a disc, or None if the ring is too narrow there."""
     far = max(abs(top - cy), abs(bot - cy))
     wo = math.sqrt(max(ro * ro - far * far, 0))
-    wi = 0.0
-    if bot > cy - ri and top < cy + ri:
-        near = 0.0 if top <= cy <= bot else min(abs(top - cy), abs(bot - cy))
-        wi = math.sqrt(max(ri * ri - near * near, 0))
-    wi = max(wi, 0.04 * PT)     # gap between the halves
+    near = max(top - cy, cy - bot, 0)     # how close the row comes to the centre
+    wi = max(math.sqrt(max(ri * ri - near * near, 0)), 0.04 * PT)     # at least a gap between the halves
     w = wo - wi
     if w < 0.7 * PT:
         return None
@@ -208,17 +203,8 @@ def _outside(lo: float, hi: float, cuts: list[tuple[float, float]]) -> list[tupl
     """The parts of [lo, hi] not covered by any of the intervals in cuts."""
     parts = [(lo, hi)]
     for c0, c1 in cuts:
-        nxt = []
-        for a, b in parts:
-            if c1 <= a or c0 >= b:
-                nxt.append((a, b))
-                continue
-            if a < c0:
-                nxt.append((a, c0))
-            if c1 < b:
-                nxt.append((c1, b))
-        parts = nxt
-    return [(a, b) for a, b in parts if b - a > 0.01]
+        parts = [(p, q) for a, b in parts for p, q in ((a, min(b, c0)), (max(a, c1), b)) if q - p > 0.01]
+    return parts
 
 
 def _tick(cr, shapes, x0, y0, x1, y1):
@@ -326,7 +312,7 @@ def _circular_frames(cr, label: Label, panels, with_back: bool):
 _FRAMES = {"standard": _standard_frames, "slimline": _slimline_frames, "circular": _circular_frames}
 
 
-def _draw_frames(cr, label: Label, panels, with_back: bool = True):
+def _draw_frames(cr, label: Label, panels, with_back: bool):
     cr.set_source_rgb(0, 0, 0)
     cr.set_line_width(HAIR)
     _FRAMES[label.kind](cr, label, panels, with_back)
@@ -361,8 +347,6 @@ def panel_chunks(label: Label, panels, page: int = 0) -> list[tuple[Panel, list]
         first = 1 + (page - 1) * len(fronts)   # fronts counted from the one on the first sheet
         return [(p, entries[(first + i) * cap:(first + i + 1) * cap]) for i, p in enumerate(fronts)
                 if entries[(first + i) * cap:(first + i + 1) * cap]]
-    if not (label.kind == "standard" and label.back_mode == "continue"):
-        return [(p, chunk) for p in panels]
     out = []
     for p in reversed(panels):                 # panels are [back (top), front (bottom)]
         out.append((p, chunk[:len(p.slots)]))
@@ -370,7 +354,7 @@ def panel_chunks(label: Label, panels, page: int = 0) -> list[tuple[Panel, list]
     return out
 
 
-def _draw_entries(cr, label: Label, panels, page: int = 0):
+def _draw_entries(cr, label: Label, panels, page: int):
     for p, part in panel_chunks(label, panels, page):
         for e, (x, y, w) in zip(part, p.slots):
             indent = e.depth * 0.12 * PT
@@ -433,7 +417,7 @@ def _draw_spines(cr, label: Label, panels):
 
 
 def _draw_comment(cr, label: Label, panels):
-    if not (label.show_comment and label.comment):
+    if not has_comment(label):
         return
     text = expand_macros(label.comment, label)
     for p in panels:
@@ -525,7 +509,7 @@ def item_rect(it: Item):
 def measure_text_item(it: Item) -> tuple[float, float]:
     """Natural size (inches) of a text item: used by Auto Size."""
     cr = cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1))
-    lay = _layout(cr, it.text or " ", it.font, ellipsize=False)
+    lay = _layout(cr, it.text or " ", it.font)
     w, h = lay.get_pixel_size()
     w, h = (w + 4) / PT, (h + 4) / PT
     return (h, w) if it.rotation in (90, 270) else (w, h)
@@ -672,4 +656,4 @@ def capacity(label: Label) -> int:
     panels = build_panels(label)
     if label.kind == "standard" and label.back_mode == "continue":
         return sum(len(p.slots) for p in panels)
-    return min((len(p.slots) for p in panels), default=0)
+    return min(len(p.slots) for p in panels)

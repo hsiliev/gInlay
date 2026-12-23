@@ -18,12 +18,19 @@ optional and only needed for image effects.
     PYTHONPATH=. /usr/bin/python3 tests/test_layout.py       # one test file (plain scripts, no pytest)
     for t in tests/test_*.py; do PYTHONPATH=. /usr/bin/python3 "$t"; done   # what CI runs
     PYTHONPATH=. /usr/bin/python3 tests/drive_app.py         # drives the real window; needs a display
+    PYTHONPATH=. /usr/bin/python3 tests/drive_ui.py          # dialogs, menus, drives; needs a display
+    GOLDEN=update PYTHONPATH=. /usr/bin/python3 tests/test_render.py    # after an intended drawing change
     PYTHONPATH=. /usr/bin/python3 tests/shot.py /tmp/ui      # screenshots of the UI; needs a display
     PYTHONPATH=. /usr/bin/python3 tests/render_png.py out.png /some/folder slimline
     packaging/build-deb.sh 0.0.0                             # note: deletes ./build first
 
-CI does not run `drive_app.py`, so run it yourself after UI changes. Set `GINLAY_CONFIG` to a
-temporary folder in tests so the real preferences are never touched.
+CI does not run the `drive_*.py` checks, so run them yourself after UI changes. To run them without
+windows on your desktop, start `broadwayd :5` and set `GDK_BACKEND=broadway BROADWAY_DISPLAY=:5`;
+use a fresh `broadwayd` for each script, as it crashes when a second one connects.
+
+`tests/test_render.py` compares every drawing call with `tests/golden/`; review that diff when it
+changes. Set `GINLAY_CONFIG` to a temporary folder in tests so the real preferences are never
+touched, and `import scratch` before creating temporary files so they are removed.
 
 ## Layout
 

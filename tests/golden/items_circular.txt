@@ -8,6 +8,7 @@ clip
 save
 translate 222.04 68.40
 scale 3.78 7.56
+pixbuf 40x20 at 0.00 0.00
 paint
 restore
 restore
@@ -39,12 +40,12 @@ fill
 rectangle 0 0 72.00 36.00
 clip
 set_source_rgba 1.00 0.00 0.00 1.00
-text 2.00 26.00 ('up', 'Sans 10', '68.00', 2, False, False)
+text 2.00 26.00 ('upper', 'Sans 10', '68.00', 2, False, False)
 restore
 save
 translate 144.00 72.00
 scale 3.60 0.90
-surface 20x40
+surface 20x40 at 0.00 0.00
 paint
 restore
 set_source_rgb 0 0 0
@@ -58,7 +59,7 @@ translate 72.00 72.00
 rectangle 0 0 72.00 36.00
 clip
 set_source_rgba 1.00 0.00 0.00 1.00
-text 2.00 2.00 ('up', 'Sans 10', '68.00', 0, False, False)
+text 2.00 2.00 ('upper', 'Sans 10', '68.00', 0, False, False)
 restore
 save
 translate 72.00 72.00
@@ -70,7 +71,7 @@ fill
 rectangle 0 0 36.00 72.00
 clip
 set_source_rgba 1.00 0.00 0.00 1.00
-text 2.00 32.00 ('up', 'Sans 10', '32.00', 1, False, False)
+text 2.00 32.00 ('upper', 'Sans 10', '32.00', 1, False, False)
 restore
 save
 translate 72.00 72.00
@@ -79,11 +80,19 @@ rotate -1.57
 rectangle 0 0 36.00 72.00
 clip
 set_source_rgba 1.00 0.00 0.00 1.00
-text 2.00 2.00 ('up', 'Sans 10', '32.00', 0, False, False)
+text 2.00 2.00 ('upper', 'Sans 10', '32.00', 0, False, False)
+restore
+save
+translate 72.00 72.00
+rectangle 0 0 0.72 36.00
+clip
+set_source_rgba 0.00 0.00 0.00 1.00
+text 2.00 2.00 ('x', 'Sans 10', '1.00', 0, False, False)
 restore
 save
 translate 144.00 72.00
 scale 1.80 1.80
+pixbuf 40x20 at 0.00 0.00
 paint
 restore
 save

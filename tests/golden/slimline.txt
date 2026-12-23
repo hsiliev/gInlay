@@ -94,7 +94,7 @@ set_source_rgb 0.50 0.50 0.50
 rectangle 234.00 75.56 14.40 9.36
 fill
 set_source_rgb 1 1 1
-text 234.00 76.24 ('AB', 'Sans Bold 6.5', '14.40', 1, True, False)
+text 234.00 76.24 ('ABC', 'Sans Bold 6.5', '14.40', 1, True, False)
 set_source_rgb 0 0 0
 text 76.00 97.54 ('11 files in 1', 'Sans 7', '136.00', 1, True, False)
 --- sheet 2 of 2, 6 entries a sheet
@@ -189,4 +189,4 @@ set_source_rgb 0.50 0.50 0.50
 rectangle 234.00 75.56 14.40 9.36
 fill
 set_source_rgb 1 1 1
-text 234.00 76.24 ('AB', 'Sans Bold 6.5', '14.40', 1, True, False)
+text 234.00 76.24 ('ABC', 'Sans Bold 6.5', '14.40', 1, True, False)
