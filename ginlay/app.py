@@ -460,15 +460,17 @@ class Window(Gtk.ApplicationWindow):
             self.entries_dlg.reload()
         self.refresh()
 
+    def _step(self, source, other):
+        """Restore the newest label on source, keeping the current one on other."""
+        if source:
+            other.append(self.label.to_json())
+            self._restore(source.pop())
+
     def undo(self, *_):
-        if self.undo_stack:
-            self.redo_stack.append(self.label.to_json())
-            self._restore(self.undo_stack.pop())
+        self._step(self.undo_stack, self.redo_stack)
 
     def redo(self, *_):
-        if self.redo_stack:
-            self.undo_stack.append(self.label.to_json())
-            self._restore(self.redo_stack.pop())
+        self._step(self.redo_stack, self.undo_stack)
 
     def revert_last(self):
         """Drop the last snapshot's change without offering redo (used when a dialog is cancelled)."""
