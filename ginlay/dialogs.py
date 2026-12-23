@@ -111,6 +111,16 @@ class EntriesDialog(Gtk.Dialog):
     def reload(self, select=None):
         self.building = True
         self.store.clear()
+        target = self._fill_store(select)
+        self._expand_open(self.store.get_iter_first())
+        if target is not None:
+            path = self.store.get_path(target)
+            self.tree.expand_to_path(path)
+            self.tree.set_cursor(path)
+        self.building = False
+
+    def _fill_store(self, select):
+        """Put the entries into the tree. Returns the row of entry `select`, if there is one."""
         parents: list[tuple[int, Gtk.TreeIter]] = []  # (depth, iter) of the open ancestors chain
         target = None
         for i, e in enumerate(self.app.label.entries):
@@ -121,19 +131,16 @@ class EntriesDialog(Gtk.Dialog):
                 target = it
             if e.is_dir:
                 parents.append((e.depth, it))
-        # expand the folders that are open, parents first
-        def walk(it):
-            while it:
-                if self.app.label.entries[self.store[it][0]].is_dir and self.app.label.entries[self.store[it][0]].open:
-                    self.tree.expand_row(self.store.get_path(it), False)
-                walk(self.store.iter_children(it))
-                it = self.store.iter_next(it)
-        walk(self.store.get_iter_first())
-        if target is not None:
-            path = self.store.get_path(target)
-            self.tree.expand_to_path(path)
-            self.tree.set_cursor(path)
-        self.building = False
+        return target
+
+    def _expand_open(self, it):
+        """Expand the folders that are open, parents first."""
+        while it:
+            entry = self.app.label.entries[self.store[it][0]]
+            if entry.is_dir and entry.open:
+                self.tree.expand_row(self.store.get_path(it), False)
+            self._expand_open(self.store.iter_children(it))
+            it = self.store.iter_next(it)
 
     def on_expander(self, _tree, it, _path, state):
         if self.building:
@@ -154,8 +161,9 @@ class EntriesDialog(Gtk.Dialog):
         t = self.store[path][0]
         if not self.app.label.can_drop(self.drag_index, t):
             return None
-        rect = self.tree.get_background_area(path)
-        return t, (y - rect.y) > rect.height / 2, path
+        rect = self.tree.get_background_area(path)     # bin window coordinates, below the header
+        _x, bin_y = self.tree.convert_widget_to_bin_window_coords(x, y)
+        return t, (bin_y - rect.y) > rect.height / 2, path
 
     def on_drag_motion(self, tree, ctx, x, y, time):
         drop = self._drop_target(x, y)
