@@ -269,7 +269,9 @@ def drive(win):
         from ginlay.jobs import Cancelled
         def pump_for(sec):
             end = time.time() + sec
-            while time.time() < end: Gtk.main_iteration_do(False); time.sleep(0.01)
+            while time.time() < end:
+                while Gtk.events_pending() and time.time() < end: Gtk.main_iteration_do(False)    # idle work runs last
+                time.sleep(0.01)
         orig_collect = appmod.collect
         seen = {}
         def slow(path, cancel=None, **kw):
