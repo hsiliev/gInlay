@@ -7,6 +7,7 @@ import shutil
 import tarfile
 import threading
 import zipfile
+from dataclasses import dataclass, field
 
 from .jobs import Cancelled, check  # noqa: F401 - Cancelled is re-exported for callers
 from .model import Entry, Label
@@ -29,37 +30,123 @@ def is_archive(name: str) -> bool:
     return name.lower().endswith(ARCHIVE_SUFFIXES)
 
 
+Member = tuple[list[str], bool, int]     # path parts, is a folder, size
+
+
+def _zip_members(path: str) -> list[Member]:
+    with zipfile.ZipFile(path) as z:
+        return [([p for p in i.filename.split("/") if p], i.is_dir(), i.file_size) for i in z.infolist()]
+
+
+def _tar_members(path: str) -> list[Member]:
+    with tarfile.open(path) as t:
+        return [([p for p in m.name.split("/") if p and p != "."], m.isdir(), m.size)
+                for m in t.getmembers() if m.isdir() or m.isfile()]
+
+
+def _add_member(root: dict, parts: list[str], is_dir: bool, size: int) -> None:
+    node = root
+    for part in parts[:-1]:
+        node = node.setdefault(part, {})
+        if not isinstance(node, dict):
+            return              # a file is in the way: skip the member
+    if is_dir:
+        node.setdefault(parts[-1], {})
+    else:
+        node[parts[-1]] = size
+
+
 def archive_tree(path: str) -> dict:
     """Read an archive's member list into nested dicts: name -> dict (folder) or int (file size)."""
-    members: list[tuple[list[str], bool, int]] = []
+    read = _zip_members if path.lower().endswith(".zip") else _tar_members
     try:
-        if path.lower().endswith(".zip"):
-            with zipfile.ZipFile(path) as z:
-                members = [([p for p in i.filename.split("/") if p], i.is_dir(), i.file_size) for i in z.infolist()]
-        else:
-            with tarfile.open(path) as t:
-                members = [([p for p in m.name.split("/") if p and p != "."], m.isdir(), m.size)
-                           for m in t.getmembers() if m.isdir() or m.isfile()]
+        members = read(path)
     except (OSError, zipfile.BadZipFile, tarfile.TarError, EOFError):
         return {}
     root: dict = {}
     for parts, is_dir, size in members:
-        if not parts:
-            continue
-        node = root
-        for part in parts[:-1]:
-            node = node.setdefault(part, {})
-            if not isinstance(node, dict):
-                break
-        else:
-            if is_dir:
-                node.setdefault(parts[-1], {})
-            else:
-                node[parts[-1]] = size
+        if parts:
+            _add_member(root, parts, is_dir, size)
     return root
 
 
 OPEN_DEPTH = 1  # folders at this depth or deeper start closed; the Files and folders editor opens them
+
+
+@dataclass
+class _Scan:
+    """One run of scan_folder: the options, and the entries collected so far."""
+    levels: int
+    folders_only: bool
+    exclude: tuple[str, ...]
+    include: tuple[str, ...]
+    scan_archives: bool
+    cancel: threading.Event | None
+    out: list[Entry] = field(default_factory=list)
+
+    def wanted(self, name: str) -> bool:
+        low = name.lower()
+        if self.include and not any(s.lower() in low for s in self.include):
+            return False
+        return not any(s.lower() in low for s in self.exclude)
+
+    def file(self, name: str, size: int, depth: int) -> None:
+        if not self.folders_only and self.wanted(name):
+            self.out.append(Entry(name, False, size, depth, human_size(size)))
+
+    def folder(self, name: str, depth: int, contents, total) -> int:
+        """Add a folder, then list it with contents(depth) or, below the last level, only measure it."""
+        entry = Entry(name, True, 0, depth, open=depth < OPEN_DEPTH)
+        self.out.append(entry)
+        entry.size = contents(depth + 1) if depth + 1 < self.levels else total()
+        entry.comment = human_size(entry.size)
+        return entry.size
+
+    def archive(self, name: str, path: str, size: int, depth: int) -> None:
+        """An archive is listed like a folder holding its members."""
+        self.out.append(Entry(name, True, size, depth, human_size(size), open=depth < OPEN_DEPTH))
+        if depth + 1 < self.levels:
+            self.tree(archive_tree(path), depth + 1)
+
+    def tree(self, tree: dict, depth: int) -> int:
+        """List archive members below depth, folders first. Returns their total size."""
+        total = 0
+        check(self.cancel)
+        for name, node in sorted(tree.items(), key=lambda kv: (not isinstance(kv[1], dict), kv[0].lower())):
+            if isinstance(node, dict):
+                total += self.folder(name, depth, lambda d: self.tree(node, d), lambda: _tree_total(node))
+            else:
+                total += node
+                self.file(name, node, depth)
+        return total
+
+    def entry(self, it: os.DirEntry, depth: int) -> int:
+        """List one directory entry. Returns the bytes it takes."""
+        if it.is_dir(follow_symlinks=False):
+            return self.folder(it.name, depth, lambda d: self.walk(it.path, d),
+                               lambda: _tree_size(it.path, self.cancel))
+        try:
+            size = it.stat(follow_symlinks=False).st_size
+        except OSError:
+            return 0
+        if self.scan_archives and is_archive(it.name) and not self.folders_only:
+            self.archive(it.name, it.path, size, depth)
+        else:
+            self.file(it.name, size, depth)
+        return size
+
+    def walk(self, path: str, depth: int) -> int:
+        try:
+            items = sorted(os.scandir(path),
+                           key=lambda e: (not e.is_dir(follow_symlinks=False), e.name.lower()))
+        except OSError:
+            return 0
+        total = 0
+        for it in items:
+            check(self.cancel)
+            if not it.name.startswith("."):
+                total += self.entry(it, depth)
+        return total
 
 
 def scan_folder(path: str, levels: int = 2, folders_only: bool = False, exclude: tuple[str, ...] = (),
@@ -67,69 +154,9 @@ def scan_folder(path: str, levels: int = 2, folders_only: bool = False, exclude:
                 cancel: threading.Event | None = None) -> list[Entry]:
     """Depth-first listing of the first `levels` levels below path (deeper folders still count towards sizes), folders before files, case-insensitive order.
     Top-level folders start open and nested ones closed, so the first view stays short."""
-    out: list[Entry] = []
-
-    def wanted(name: str) -> bool:
-        low = name.lower()
-        if include and not any(s.lower() in low for s in include):
-            return False
-        return not any(s.lower() in low for s in exclude)
-
-    def emit_tree(tree: dict, depth: int) -> int:
-        """List archive members below depth, folders first. Returns their total size."""
-        total = 0
-        check(cancel)
-        for name, node in sorted(tree.items(), key=lambda kv: (not isinstance(kv[1], dict), kv[0].lower())):
-            if isinstance(node, dict):
-                idx = len(out)
-                out.append(Entry(name, True, 0, depth, open=depth < OPEN_DEPTH))
-                sub = emit_tree(node, depth + 1) if depth + 1 < levels else _tree_total(node)
-                out[idx].size, out[idx].comment = sub, human_size(sub)
-                total += sub
-            else:
-                total += node
-                if not folders_only and wanted(name):
-                    out.append(Entry(name, False, node, depth, human_size(node)))
-        return total
-
-    def walk(p: str, depth: int) -> int:
-        total = 0
-        try:
-            items = sorted(os.scandir(p),
-                           key=lambda e: (not e.is_dir(follow_symlinks=False), e.name.lower()))
-        except OSError:
-            return 0
-        for it in items:
-            check(cancel)
-            if it.name.startswith("."):
-                continue
-            if it.is_dir(follow_symlinks=False):
-                idx = len(out)
-                out.append(Entry(it.name, True, 0, depth, open=depth < OPEN_DEPTH))
-                sub = walk(it.path, depth + 1) if depth + 1 < levels else _tree_size(it.path, cancel)
-                out[idx].size = sub
-                out[idx].comment = human_size(sub)
-                total += sub
-            else:
-                try:
-                    st = it.stat(follow_symlinks=False)
-                except OSError:
-                    continue
-                total += st.st_size
-                if scan_archives and is_archive(it.name) and not folders_only:
-                    # An archive is listed like a folder holding its members.
-                    out.append(Entry(it.name, True, st.st_size, depth, human_size(st.st_size),
-                                     open=depth < OPEN_DEPTH))
-                    if depth + 1 < levels:
-                        emit_tree(archive_tree(it.path), depth + 1)
-                    continue
-                if folders_only or not wanted(it.name):
-                    continue
-                out.append(Entry(it.name, False, st.st_size, depth, human_size(st.st_size)))
-        return total
-
-    walk(path, 0)
-    return out
+    scan = _Scan(levels, folders_only, exclude, include, scan_archives, cancel)
+    scan.walk(path, 0)
+    return scan.out
 
 
 def _tree_total(tree: dict) -> int:

@@ -140,49 +140,67 @@ def extra_fronts(label: Label) -> list[Panel]:
     return [_front_panel(label, top + i * fh) for i in range(n)]
 
 
-def build_panels(label: Label) -> list[Panel]:
-    f, k = label.fmt, label.kind
-    pitch = label.row_pitch * PT
+def _standard_panels(label: Label) -> list[Panel]:
+    f = label.fmt
     comment = has_comment(label)
-    if k == "standard":
-        bx, by, bw, bh, sw = f.x * PT, f.y * PT, f.back_width * PT, f.back_height * PT, f.spine_width * PT
-        # The back keeps room for the comment line; without one that room holds more rows.
-        rows = f.back_rows if comment else max(f.back_rows, _rows_for(label, f.back_height, BOTTOM_MARGIN))
-        slots, divs, _first, last = _column_slots(label, bx + sw, by, bw - 2 * sw, bh, rows)
-        back = Panel("back", bx, by, bw, bh, slots, divs,
-                     comment=(bx + sw, last, bw - 2 * sw, by + bh - last) if comment else None)
-        return [back, _front_panel(label, by + bh)]
-    if k == "slimline":
-        x0, y0 = f.x * PT, f.y * PT
-        bw, bh = f.body_width * PT, f.body_height * PT
-        rows = _rows_for(label, f.body_height, COMMENT_RESERVE if comment else BOTTOM_MARGIN)
-        slots, divs, _first, last = _column_slots(label, x0, y0, bw, bh, rows)
-        return [Panel("body", x0, y0, bw, bh, slots, divs, comment=(x0, last, bw, y0 + bh - last) if comment else None)]
-    # circular
+    bx, by, bw, bh, sw = f.x * PT, f.y * PT, f.back_width * PT, f.back_height * PT, f.spine_width * PT
+    # The back keeps room for the comment line; without one that room holds more rows.
+    rows = f.back_rows if comment else max(f.back_rows, _rows_for(label, f.back_height, BOTTOM_MARGIN))
+    slots, divs, _first, last = _column_slots(label, bx + sw, by, bw - 2 * sw, bh, rows)
+    back = Panel("back", bx, by, bw, bh, slots, divs,
+                 comment=(bx + sw, last, bw - 2 * sw, by + bh - last) if comment else None)
+    return [back, _front_panel(label, by + bh)]
+
+
+def _slimline_panels(label: Label) -> list[Panel]:
+    f = label.fmt
+    comment = has_comment(label)
+    x0, y0 = f.x * PT, f.y * PT
+    bw, bh = f.body_width * PT, f.body_height * PT
+    rows = _rows_for(label, f.body_height, COMMENT_RESERVE if comment else BOTTOM_MARGIN)
+    slots, divs, _first, last = _column_slots(label, x0, y0, bw, bh, rows)
+    return [Panel("body", x0, y0, bw, bh, slots, divs, comment=(x0, last, bw, y0 + bh - last) if comment else None)]
+
+
+def _ring_row(cx, cy, ro, ri, top, bot):
+    """The left and right text slots of one row of a disc, or None if the ring is too narrow there."""
+    far = max(abs(top - cy), abs(bot - cy))
+    wo = math.sqrt(max(ro * ro - far * far, 0))
+    wi = 0.0
+    if bot > cy - ri and top < cy + ri:
+        near = 0.0 if top <= cy <= bot else min(abs(top - cy), abs(bot - cy))
+        wi = math.sqrt(max(ri * ri - near * near, 0))
+    wi = max(wi, 0.04 * PT)     # gap between the halves
+    w = wo - wi
+    if w < 0.7 * PT:
+        return None
+    return (cx - wo, bot, w), (cx + wi, bot, w)
+
+
+def _circular_panels(label: Label) -> list[Panel]:
+    f = label.fmt
+    comment = has_comment(label)
+    pitch = label.row_pitch * PT
     cx, cy = f.center_x * PT, f.center_y * PT
     ro = f.outer_diameter / 2 * PT - f.outer_margin * PT
     ri = f.inner_diameter / 2 * PT + f.inner_margin * PT
-    gap = 0.04 * PT
-    left, right = [], []
+    rows = []
     y = cy - ro + 0.22 * PT
     while y <= cy + ro - (0.45 if comment else 0.20) * PT:
-        top, bot = y - pitch, y
-        far = max(abs(top - cy), abs(bot - cy))
-        wo = math.sqrt(max(ro * ro - far * far, 0))
-        wi = 0.0
-        if bot > cy - ri and top < cy + ri:
-            near = 0.0 if top <= cy <= bot else min(abs(top - cy), abs(bot - cy))
-            wi = math.sqrt(max(ri * ri - near * near, 0))
-        wi = max(wi, gap)
-        w = wo - wi
-        if w >= 0.7 * PT:
-            left.append((cx - wo, y, w))
-            right.append((cx + wi, y, w))
+        rows.append(_ring_row(cx, cy, ro, ri, y - pitch, y))
         y += pitch
-    panel = Panel("disc", cx - ro, cy - ro, 2 * ro, 2 * ro, left + right, [],
+    slots = [row[side] for side in (0, 1) for row in rows if row]
+    panel = Panel("disc", cx - ro, cy - ro, 2 * ro, 2 * ro, slots, [],
                   comment=(cx - ro * 0.55, cy + ro - 0.40 * PT, ro * 1.1, 0.3 * PT) if comment else None,
                   circle=(cx, cy, f.outer_diameter / 2 * PT, f.inner_diameter / 2 * PT))
     return [panel]
+
+
+_PANELS = {"standard": _standard_panels, "slimline": _slimline_panels, "circular": _circular_panels}
+
+
+def build_panels(label: Label) -> list[Panel]:
+    return _PANELS[label.kind](label)
 
 
 # --------------------------------------------------------------------------- frames
@@ -228,69 +246,90 @@ def _crop_rect(cr, x, y, w, h, shapes):
     cr.stroke()
 
 
-def _draw_frames(cr, label: Label, panels, with_back: bool = True):
+def _standard_frames(cr, label: Label, panels, with_back: bool):
+    back, front = panels[0], panels[-1]
+    fronts = [front] if with_back else panels
+    sw = label.fmt.spine_width * PT
+    outlines = [back, front] if with_back else fronts
+    for r in outlines:
+        cr.rectangle(r.x, r.y, r.w, r.h)
+    if with_back:
+        for x in (back.x + sw, back.x + back.w - sw):
+            cr.move_to(x, back.y)
+            cr.line_to(x, back.y + back.h)
+    cr.stroke()
+    if label.crop_marks:
+        shapes = [(r.x, r.y, r.w, r.h) for r in outlines]
+        for r in shapes:
+            _crop_rect(cr, *r, shapes)
+
+
+def _slimline_sections(f) -> list[tuple[float, float]]:
+    """(width, inset from the top and bottom edge) of each part of a slimline insert, left to right."""
+    inset = f.spine_standoff * PT / 2
+    secs = [(f.body_width, 0), (f.slim_foldover, inset), (f.spine_width, inset),
+            (f.slim_foldunder, inset), (f.fat_foldunder, 0)]
+    return [(w * PT, i) for w, i in secs if w > 0]
+
+
+def _outline(cr, x0, y0, length, secs):
+    x, top, bot = x0, [], []
+    for w, i in secs:
+        top += [(x, y0 + i), (x + w, y0 + i)]
+        bot += [(x, y0 + length - i), (x + w, y0 + length - i)]
+        x += w
+    pts = top + bot[::-1]
+    cr.move_to(*pts[0])
+    for p in pts[1:]:
+        cr.line_to(*p)
+    cr.close_path()
+    cr.stroke()
+
+
+def _fold_lines(cr, x0, y0, length, secs):
+    cr.set_dash([3, 3])
+    x = x0
+    for (w, i), (_w, i2) in zip(secs, secs[1:]):
+        x += w
+        m = max(i, i2)
+        cr.move_to(x, y0 + m)
+        cr.line_to(x, y0 + length - m)
+    cr.stroke()
+    cr.set_dash([])
+
+
+def _slimline_frames(cr, label: Label, panels, with_back: bool):
     f = label.fmt
+    x0, y0, length = f.x * PT, f.y * PT, f.body_height * PT
+    secs = _slimline_sections(f)
+    _outline(cr, x0, y0, length, secs)
+    _fold_lines(cr, x0, y0, length, secs)
+    if label.crop_marks:
+        box = (x0, y0, sum(w for w, _ in secs), length)
+        _crop_rect(cr, *box, [box])
+
+
+def _circular_frames(cr, label: Label, panels, with_back: bool):
+    cx, cy, ro, ri = panels[0].circle
+    for radius in (ro, ri):
+        cr.arc(cx, cy, radius, 0, 2 * math.pi)
+        cr.stroke()
+    if label.crop_marks:
+        d = 0.15 * PT
+        cr.move_to(cx - d, cy)
+        cr.line_to(cx + d, cy)
+        cr.move_to(cx, cy - d)
+        cr.line_to(cx, cy + d)
+        cr.stroke()
+
+
+_FRAMES = {"standard": _standard_frames, "slimline": _slimline_frames, "circular": _circular_frames}
+
+
+def _draw_frames(cr, label: Label, panels, with_back: bool = True):
     cr.set_source_rgb(0, 0, 0)
     cr.set_line_width(HAIR)
-    if label.kind == "standard":
-        back, front = panels[0], panels[-1]
-        fronts = panels if not with_back else [front]
-        sw = f.spine_width * PT
-        if with_back:
-            cr.rectangle(back.x, back.y, back.w, back.h)
-        for fr in fronts:
-            cr.rectangle(fr.x, fr.y, fr.w, fr.h)
-        if with_back:
-            for x in (back.x + sw, back.x + back.w - sw):
-                cr.move_to(x, back.y)
-                cr.line_to(x, back.y + back.h)
-        cr.stroke()
-        if label.crop_marks:
-            shapes = [(r.x, r.y, r.w, r.h) for r in ((back, front) if with_back else fronts)]
-            for r in shapes:
-                _crop_rect(cr, *r, shapes)
-    elif label.kind == "slimline":
-        x0, y0, L = f.x * PT, f.y * PT, f.body_height * PT
-        inset = f.spine_standoff * PT / 2
-        secs = [(f.body_width, 0), (f.slim_foldover, inset), (f.spine_width, inset),
-                (f.slim_foldunder, inset), (f.fat_foldunder, 0)]
-        secs = [(w * PT, i) for w, i in secs if w > 0]
-        x, top, bot = x0, [], []
-        for w, i in secs:
-            top += [(x, y0 + i), (x + w, y0 + i)]
-            bot += [(x, y0 + L - i), (x + w, y0 + L - i)]
-            x += w
-        pts = top + bot[::-1]
-        cr.move_to(*pts[0])
-        for p in pts[1:]:
-            cr.line_to(*p)
-        cr.close_path()
-        cr.stroke()
-        cr.set_dash([3, 3])
-        x = x0
-        for (w, i), (_w2, i2) in zip(secs, secs[1:]):
-            x += w
-            m = max(i, i2)
-            cr.move_to(x, y0 + m)
-            cr.line_to(x, y0 + L - m)
-        cr.stroke()
-        cr.set_dash([])
-        if label.crop_marks:
-            box = (x0, y0, sum(w for w, _ in secs), L)
-            _crop_rect(cr, *box, [box])
-    else:
-        cx, cy, ro, ri = panels[0].circle
-        cr.arc(cx, cy, ro, 0, 2 * math.pi)
-        cr.stroke()
-        cr.arc(cx, cy, ri, 0, 2 * math.pi)
-        cr.stroke()
-        if label.crop_marks:
-            d = 0.15 * PT
-            cr.move_to(cx - d, cy)
-            cr.line_to(cx + d, cy)
-            cr.move_to(cx, cy - d)
-            cr.line_to(cx, cy + d)
-            cr.stroke()
+    _FRAMES[label.kind](cr, label, panels, with_back)
 
 
 def _draw_rules(cr, label: Label, panels):
@@ -432,6 +471,37 @@ def has_effects(it: Item) -> bool:
 _fx_cache: dict = {}
 
 
+def _apply_effects(it: Item):
+    """The picture as a Pillow (colour, alpha) pair with the item's effects applied."""
+    from PIL import Image, ImageEnhance, ImageFilter, ImageOps
+    im = Image.open(it.path).convert("RGBA")
+    alpha = im.getchannel("A")
+    rgb = im.convert("RGB")
+    for wanted, op in ((it.flip_h, ImageOps.mirror), (it.flip_v, ImageOps.flip)):
+        if wanted:
+            rgb, alpha = op(rgb), op(alpha)
+    if it.turn:
+        rot = {90: Image.ROTATE_270, 180: Image.ROTATE_180, 270: Image.ROTATE_90}[it.turn]  # clockwise
+        rgb, alpha = rgb.transpose(rot), alpha.transpose(rot)
+    for amount, enhancer in ((it.brightness, ImageEnhance.Brightness), (it.contrast, ImageEnhance.Contrast)):
+        if amount:
+            rgb = enhancer(rgb).enhance(1 + amount)
+    if it.blur:
+        rgb = rgb.filter(ImageFilter.GaussianBlur(it.blur))
+    return rgb, alpha
+
+
+def _premultiplied_surface(rgb, alpha):
+    """A Cairo surface and the buffer behind it."""
+    import numpy as np
+    arr = np.dstack([np.asarray(rgb, dtype=np.float32), np.asarray(alpha, dtype=np.float32)[..., None]])
+    a = arr[..., 3:4] / 255.0
+    bgra = np.concatenate([arr[..., 2::-1] * a, arr[..., 3:4]], axis=2).round().astype(np.uint8)
+    data = bytearray(np.ascontiguousarray(bgra).tobytes())
+    h, w = bgra.shape[:2]
+    return cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, w, h, w * 4), data
+
+
 def effects_surface(it: Item):
     """Picture with flip / rotate / brightness / contrast / blur applied, as a Cairo surface.
     Needs Pillow and numpy; returns None if they are missing or the file cannot be read."""
@@ -439,30 +509,7 @@ def effects_surface(it: Item):
     if key in _fx_cache:
         return _fx_cache[key][0]
     try:
-        import numpy as np
-        from PIL import Image, ImageEnhance, ImageFilter, ImageOps
-        im = Image.open(it.path).convert("RGBA")
-        alpha = im.getchannel("A")
-        rgb = im.convert("RGB")
-        if it.flip_h:
-            rgb, alpha = ImageOps.mirror(rgb), ImageOps.mirror(alpha)
-        if it.flip_v:
-            rgb, alpha = ImageOps.flip(rgb), ImageOps.flip(alpha)
-        if it.turn:
-            rot = {90: Image.ROTATE_270, 180: Image.ROTATE_180, 270: Image.ROTATE_90}[it.turn]  # clockwise
-            rgb, alpha = rgb.transpose(rot), alpha.transpose(rot)
-        if it.brightness:
-            rgb = ImageEnhance.Brightness(rgb).enhance(1 + it.brightness)
-        if it.contrast:
-            rgb = ImageEnhance.Contrast(rgb).enhance(1 + it.contrast)
-        if it.blur:
-            rgb = rgb.filter(ImageFilter.GaussianBlur(it.blur))
-        arr = np.dstack([np.asarray(rgb, dtype=np.float32), np.asarray(alpha, dtype=np.float32)[..., None]])
-        a = arr[..., 3:4] / 255.0
-        bgra = np.concatenate([arr[..., 2::-1] * a, arr[..., 3:4]], axis=2).round().astype(np.uint8)  # premultiplied
-        data = bytearray(np.ascontiguousarray(bgra).tobytes())
-        h, w = bgra.shape[:2]
-        surf = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, w, h, w * 4)
+        surf, data = _premultiplied_surface(*_apply_effects(it))
     except Exception:  # noqa: BLE001 - effects are optional; fall back to the plain picture
         surf, data = None, None
     if len(_fx_cache) > 24:
@@ -586,31 +633,37 @@ def page_count(label: Label) -> int:
     return max(1, -(-n // cap)) if cap else 1
 
 
+def _is_background(it: Item) -> bool:
+    return it.kind == "image" and it.background
+
+
+def _draw_items(cr, items, below: bool):
+    """The items of one layer: under the entry text, or over it. Backgrounds are drawn separately."""
+    for it in items:
+        if not _is_background(it) and (it.layer == "below") == below:
+            _draw_item(cr, it)
+
+
 def draw_label(cr, label: Label, page: int = 0) -> None:
     """Draw one sheet of the label for the current format (units: points).
     Free-form items and the comment line belong to the first sheet only."""
     panels = build_panels(label)
     first = page == 0
     items = label.items if first else []
-    for it in items:
-        if it.kind == "image" and it.background:
-            _draw_background(cr, it, panels)
+    for it in filter(_is_background, items):
+        _draw_background(cr, it, panels)
     only_front = label.kind == "standard" and label.back_mode != "continue" and not first
     # a second sheet never carries a second back: it shows only the fronts that have entries
     shown = [p for p, _ in panel_chunks(label, panels, page)] if only_front else panels
     _draw_frames(cr, label, shown, with_back=not only_front)
     _draw_rules(cr, label, shown)
-    for it in items:
-        if it.layer == "below" and not (it.kind == "image" and it.background):
-            _draw_item(cr, it)
+    _draw_items(cr, items, below=True)
     _draw_entries(cr, label, panels, page)
     if not only_front:
         _draw_spines(cr, label, panels)
     if first:
         _draw_comment(cr, label, panels)
-    for it in items:
-        if it.layer != "below" and not (it.kind == "image" and it.background):
-            _draw_item(cr, it)
+    _draw_items(cr, items, below=False)
 
 
 def capacity(label: Label) -> int:
