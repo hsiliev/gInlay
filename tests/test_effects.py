@@ -1,4 +1,5 @@
 """Image effects (pixel-exact). Run: PYTHONPATH=. python3 tests/test_effects.py"""
+import scratch  # noqa: F401 - removes temporary files at exit
 import os, tempfile
 from PIL import Image
 from ginlay.model import Item, Label, Entry

@@ -1,4 +1,5 @@
 """Scanner checks incl. archives. Run: PYTHONPATH=. python3 tests/test_scan.py"""
+import scratch  # noqa: F401 - removes temporary files at exit
 import os, tarfile, tempfile, zipfile
 from ginlay.scan import scan_folder
 

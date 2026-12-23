@@ -1,4 +1,5 @@
 """Labels are laid out and printed on A4. Run: PYTHONPATH=. python3 tests/test_page.py"""
+import scratch  # noqa: F401 - removes temporary files at exit
 import os, re, tempfile, types, zlib
 os.environ["LC_ALL"] = os.environ["LC_PAPER"] = "en_US.UTF-8"    # a US Letter locale must not change the paper
 import gi

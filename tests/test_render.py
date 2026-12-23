@@ -1,6 +1,7 @@
 """What gets drawn, and where. Every drawing call for a set of labels is compared with tests/golden/.
 Text is given a fixed size, so the result does not depend on the installed fonts.
 After an intended change: GOLDEN=update PYTHONPATH=. python3 tests/test_render.py, then review the diff."""
+import scratch  # noqa: F401 - removes temporary files at exit
 import os, sys, tempfile
 import cairo
 from ginlay import render as r

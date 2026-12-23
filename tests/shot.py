@@ -1,4 +1,5 @@
 """Dev tool: screenshot the real window's pages. usage: shot.py out_prefix"""
+import scratch  # noqa: F401 - removes temporary files at exit
 import os, sys, tempfile
 import gi; gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0")
 from gi.repository import Gtk, Gdk, GLib, Gio

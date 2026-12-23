@@ -1,5 +1,6 @@
 """Dev check: the parts of the window that sit behind dialogs, menus and drives. Modal dialogs are
 answered by stand-ins. Needs a display."""
+import scratch  # noqa: F401 - removes temporary files at exit
 import os, sys, tempfile, time
 os.environ["GINLAY_CONFIG"] = tempfile.mkdtemp()   # never touch the real preferences
 import cairo

@@ -1,4 +1,5 @@
 """Dev check: drive the real GTK window with synthetic input. Needs a display."""
+import scratch  # noqa: F401 - removes temporary files at exit
 import os, sys, tempfile, traceback
 os.environ["GINLAY_CONFIG"] = tempfile.mkdtemp()   # never touch the real preferences
 import cairo
