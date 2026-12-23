@@ -16,4 +16,33 @@ assert d.parse_mounted_at("Error mounting /dev/sr0: no medium") == ""
 assert d.Drive("/dev/sr1", "HL-DT-ST BD-RE BU40N").title == "HL-DT-ST BD-RE BU40N (/dev/sr1)"
 real = d.list_drives(); print("drives here:", [x.title for x in real])
 for x in real: print(x.device, "->", d.inspect(x.device).kind)
+
+# mounting goes through udisksctl; here it is replaced with recorded outcomes
+import subprocess
+from ginlay import jobs
+
+
+def mounting(outcome, fallback=""):
+    """Result of mount() when udisksctl behaves as `outcome`: (stdout, stderr) or an exception."""
+    def run(_cmd, **_kw):
+        if isinstance(outcome, Exception):
+            raise outcome
+        return subprocess.CompletedProcess(_cmd, 0, *outcome)
+    real = jobs.run, d.mount_point
+    jobs.run, d.mount_point = run, lambda _dev: fallback
+    try:
+        return d.mount("/dev/sr9")
+    except d.DriveError as exc:
+        return f"error: {exc}"
+    finally:
+        jobs.run, d.mount_point = real
+
+
+assert mounting(("Mounted /dev/sr9 at /media/u/D.", "")) == "/media/u/D"
+assert mounting(("", ""), fallback="/media/u/E") == "/media/u/E"
+assert mounting(("", "not authorized\n")) == "error: not authorized"
+assert mounting(("busy", "")) == "error: busy"
+assert mounting(("", "")) == "error: Could not mount /dev/sr9."
+assert "not installed" in mounting(FileNotFoundError())
+assert mounting(subprocess.TimeoutExpired("udisksctl", 60)) == "error: The drive did not respond."
 print("drives: all checks passed")
