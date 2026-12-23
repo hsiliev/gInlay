@@ -1,6 +1,6 @@
 # gInlay
 
-CD/DVD label designer and printer for Linux (GTK3 + Cairo).
+CD/DVD label designer and printer for Linux (GTK3 + Cairo). See `AGENTS.md` for how it works inside.
 
 > **Vibe-coded:** this app was built almost entirely by prompting an AI coding assistant
 > (Claude Code), with a human steering and testing, not hand-written line by line. Expect rough
@@ -54,7 +54,7 @@ preview, Undo / Redo, **Text**, **Image**, **Files and folders**, and sheet navi
 ## Not implemented
 
 - No separate booklet format (continuation sheets cover the multi-page case); `.arj`
-  archives;
+  archives.
 
 ## Development checks
 
@@ -65,4 +65,4 @@ preview, Undo / Redo, **Text**, **Image**, **Files and folders**, and sheet navi
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE).
+Copyright 2026 Hristo Iliev. Licensed under the Apache License 2.0, see [LICENSE](LICENSE).
