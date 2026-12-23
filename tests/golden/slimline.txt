@@ -1,0 +1,192 @@
+--- sheet 1 of 2, 6 entries a sheet
+set_source_rgb 0 0 0
+set_line_width 0.72
+move_to 72.00 45.36
+line_to 216.00 45.36
+line_to 216.00 46.80
+line_to 234.00 46.80
+line_to 234.00 46.80
+line_to 248.40 46.80
+line_to 248.40 46.80
+line_to 266.40 46.80
+line_to 266.40 45.36
+line_to 302.40 45.36
+line_to 302.40 117.36
+line_to 266.40 117.36
+line_to 266.40 115.92
+line_to 248.40 115.92
+line_to 248.40 115.92
+line_to 234.00 115.92
+line_to 234.00 115.92
+line_to 216.00 115.92
+line_to 216.00 117.36
+line_to 72.00 117.36
+close_path
+stroke
+set_dash [3 3]
+move_to 216.00 46.80
+line_to 216.00 115.92
+move_to 234.00 46.80
+line_to 234.00 115.92
+move_to 248.40 46.80
+line_to 248.40 115.92
+move_to 266.40 46.80
+line_to 266.40 115.92
+stroke
+set_dash []
+move_to 58.32 45.36
+line_to 69.12 45.36
+move_to 72.00 31.68
+line_to 72.00 42.48
+move_to 58.32 117.36
+line_to 69.12 117.36
+move_to 72.00 120.24
+line_to 72.00 131.04
+move_to 305.28 45.36
+line_to 316.08 45.36
+move_to 302.40 31.68
+line_to 302.40 42.48
+move_to 305.28 117.36
+line_to 316.08 117.36
+move_to 302.40 120.24
+line_to 302.40 131.04
+stroke
+set_source_rgb 0 0 0
+set_line_width 0.38
+move_to 79.20 64.08
+line_to 136.80 64.08
+move_to 79.20 74.90
+line_to 136.80 74.90
+move_to 79.20 85.72
+line_to 136.80 85.72
+move_to 151.20 64.08
+line_to 208.80 64.08
+move_to 151.20 74.90
+line_to 208.80 74.90
+move_to 151.20 85.72
+line_to 208.80 85.72
+move_to 144.00 51.12
+line_to 144.00 89.32
+stroke
+set_source_rgb 0.25 0.25 0.25
+text 127.80 55.58 ('9B', 'Sans 7', '-', 2, True, False)
+set_source_rgb 0 0 0
+text 80.20 55.58 ('dir', 'Sans 7', '44.60', 0, True, True)
+set_source_rgb 0.25 0.25 0.25
+text 127.80 66.40 ('9B', 'Sans 7', '-', 2, True, False)
+set_source_rgb 0 0 0
+text 88.84 66.40 ('in', 'Sans 7', '35.96', 0, True, False)
+set_source_rgb 0 0 0
+text 80.20 77.22 ('mid', 'Sans 7', '55.60', 1, True, False)
+set_source_rgb 0 0 0
+text 152.20 55.58 ('end', 'Sans 7', '55.60', 2, True, False)
+set_source_rgb 0 0 0
+text 152.20 66.40 ('f4', 'Sans 7', '55.60', 0, True, False)
+set_source_rgb 0 0 0
+text 152.20 77.22 ('f5', 'Sans 7', '55.60', 0, True, False)
+save
+translate 245.20 52.56
+rotate 1.57
+set_source_rgb 0 0 0
+text 0.00 0.00 ('Title', 'Sans Bold 11', '41.36', 0, True, False)
+restore
+set_source_rgb 0.50 0.50 0.50
+rectangle 234.00 75.56 14.40 9.36
+fill
+set_source_rgb 1 1 1
+text 234.00 76.24 ('AB', 'Sans Bold 6.5', '14.40', 1, True, False)
+set_source_rgb 0 0 0
+text 76.00 97.54 ('11 files in 1', 'Sans 7', '136.00', 1, True, False)
+--- sheet 2 of 2, 6 entries a sheet
+set_source_rgb 0 0 0
+set_line_width 0.72
+move_to 72.00 45.36
+line_to 216.00 45.36
+line_to 216.00 46.80
+line_to 234.00 46.80
+line_to 234.00 46.80
+line_to 248.40 46.80
+line_to 248.40 46.80
+line_to 266.40 46.80
+line_to 266.40 45.36
+line_to 302.40 45.36
+line_to 302.40 117.36
+line_to 266.40 117.36
+line_to 266.40 115.92
+line_to 248.40 115.92
+line_to 248.40 115.92
+line_to 234.00 115.92
+line_to 234.00 115.92
+line_to 216.00 115.92
+line_to 216.00 117.36
+line_to 72.00 117.36
+close_path
+stroke
+set_dash [3 3]
+move_to 216.00 46.80
+line_to 216.00 115.92
+move_to 234.00 46.80
+line_to 234.00 115.92
+move_to 248.40 46.80
+line_to 248.40 115.92
+move_to 266.40 46.80
+line_to 266.40 115.92
+stroke
+set_dash []
+move_to 58.32 45.36
+line_to 69.12 45.36
+move_to 72.00 31.68
+line_to 72.00 42.48
+move_to 58.32 117.36
+line_to 69.12 117.36
+move_to 72.00 120.24
+line_to 72.00 131.04
+move_to 305.28 45.36
+line_to 316.08 45.36
+move_to 302.40 31.68
+line_to 302.40 42.48
+move_to 305.28 117.36
+line_to 316.08 117.36
+move_to 302.40 120.24
+line_to 302.40 131.04
+stroke
+set_source_rgb 0 0 0
+set_line_width 0.38
+move_to 79.20 64.08
+line_to 136.80 64.08
+move_to 79.20 74.90
+line_to 136.80 74.90
+move_to 79.20 85.72
+line_to 136.80 85.72
+move_to 151.20 64.08
+line_to 208.80 64.08
+move_to 151.20 74.90
+line_to 208.80 74.90
+move_to 151.20 85.72
+line_to 208.80 85.72
+move_to 144.00 51.12
+line_to 144.00 89.32
+stroke
+set_source_rgb 0 0 0
+text 80.20 55.58 ('f6', 'Sans 7', '55.60', 0, True, False)
+set_source_rgb 0 0 0
+text 80.20 66.40 ('f7', 'Sans 7', '55.60', 0, True, False)
+set_source_rgb 0 0 0
+text 80.20 77.22 ('f8', 'Sans 7', '55.60', 0, True, False)
+set_source_rgb 0 0 0
+text 152.20 55.58 ('f9', 'Sans 7', '55.60', 0, True, False)
+set_source_rgb 0 0 0
+text 152.20 66.40 ('f10', 'Sans 7', '55.60', 0, True, False)
+set_source_rgb 0 0 0
+text 152.20 77.22 ('f11', 'Sans 7', '55.60', 0, True, False)
+save
+translate 245.20 52.56
+rotate 1.57
+set_source_rgb 0 0 0
+text 0.00 0.00 ('Title', 'Sans Bold 11', '41.36', 0, True, False)
+restore
+set_source_rgb 0.50 0.50 0.50
+rectangle 234.00 75.56 14.40 9.36
+fill
+set_source_rgb 1 1 1
+text 234.00 76.24 ('AB', 'Sans Bold 6.5', '14.40', 1, True, False)

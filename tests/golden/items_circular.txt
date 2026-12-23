@@ -1,0 +1,100 @@
+--- sheet 1 of 1, 2 entries a sheet
+save
+arc 297.64 144.00 86.40 0 6.28
+new_sub_path
+arc 297.64 144.00 28.80 0 6.28
+set_fill_rule 1
+clip
+save
+translate 222.04 68.40
+scale 3.78 7.56
+paint
+restore
+restore
+set_source_rgb 0 0 0
+set_line_width 0.72
+arc 297.64 144.00 86.40 0 6.28
+stroke
+arc 297.64 144.00 28.80 0 6.28
+stroke
+move_to 286.84 144.00
+line_to 308.44 144.00
+move_to 297.64 133.20
+line_to 297.64 154.80
+stroke
+set_source_rgb 0 0 0
+set_line_width 0.38
+move_to 240.01 105.88
+line_to 294.76 105.88
+move_to 300.52 105.88
+line_to 355.26 105.88
+stroke
+save
+translate 72.00 72.00
+translate 72.00 36.00
+rotate 3.14
+set_source_rgb 1 1 1
+rectangle 0 0 72.00 36.00
+fill
+rectangle 0 0 72.00 36.00
+clip
+set_source_rgba 1.00 0.00 0.00 1.00
+text 2.00 26.00 ('up', 'Sans 10', '68.00', 2, False, False)
+restore
+save
+translate 144.00 72.00
+scale 3.60 0.90
+surface 20x40
+paint
+restore
+set_source_rgb 0 0 0
+text 241.01 97.38 ('f0', 'Sans 7', '52.74', 0, True, False)
+set_source_rgb 0 0 0
+text 301.52 97.38 ('f1', 'Sans 7', '52.74', 0, True, False)
+set_source_rgb 0 0 0
+text 260.06 197.60 ('2 files in 0', 'Sans 7', '75.16', 1, True, False)
+save
+translate 72.00 72.00
+rectangle 0 0 72.00 36.00
+clip
+set_source_rgba 1.00 0.00 0.00 1.00
+text 2.00 2.00 ('up', 'Sans 10', '68.00', 0, False, False)
+restore
+save
+translate 72.00 72.00
+translate 72.00 0
+rotate 1.57
+set_source_rgba 0.00 1.00 0.00 1.00
+rectangle 0 0 36.00 72.00
+fill
+rectangle 0 0 36.00 72.00
+clip
+set_source_rgba 1.00 0.00 0.00 1.00
+text 2.00 32.00 ('up', 'Sans 10', '32.00', 1, False, False)
+restore
+save
+translate 72.00 72.00
+translate 0 36.00
+rotate -1.57
+rectangle 0 0 36.00 72.00
+clip
+set_source_rgba 1.00 0.00 0.00 1.00
+text 2.00 2.00 ('up', 'Sans 10', '32.00', 0, False, False)
+restore
+save
+translate 144.00 72.00
+scale 1.80 1.80
+paint
+restore
+save
+set_source_rgb 0.90 0.90 0.90
+rectangle 144.00 72.00 72.00 36.00
+fill_preserve
+set_source_rgb 0.50 0.50 0.50
+set_line_width 0.72
+move_to 144.00 72.00
+line_to 216.00 108.00
+move_to 216.00 72.00
+line_to 144.00 108.00
+stroke
+restore

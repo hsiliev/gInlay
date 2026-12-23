@@ -1,0 +1,52 @@
+--- sheet 1 of 2, 2 entries a sheet
+set_source_rgb 0 0 0
+set_line_width 0.72
+arc 297.64 144.00 86.40 0 6.28
+stroke
+arc 297.64 144.00 28.80 0 6.28
+stroke
+move_to 286.84 144.00
+line_to 308.44 144.00
+move_to 297.64 133.20
+line_to 297.64 154.80
+stroke
+set_source_rgb 0 0 0
+set_line_width 0.38
+move_to 240.01 105.88
+line_to 294.76 105.88
+move_to 300.52 105.88
+line_to 355.26 105.88
+stroke
+set_source_rgb 0.25 0.25 0.25
+text 285.76 97.38 ('9B', 'Sans 7', '-', 2, True, False)
+set_source_rgb 0 0 0
+text 241.01 97.38 ('dir', 'Sans 7', '41.74', 0, True, True)
+set_source_rgb 0.25 0.25 0.25
+text 346.26 97.38 ('9B', 'Sans 7', '-', 2, True, False)
+set_source_rgb 0 0 0
+text 310.16 97.38 ('in', 'Sans 7', '33.10', 0, True, False)
+set_source_rgb 0 0 0
+text 260.06 197.60 ('3 files in 1', 'Sans 7', '75.16', 1, True, False)
+--- sheet 2 of 2, 2 entries a sheet
+set_source_rgb 0 0 0
+set_line_width 0.72
+arc 297.64 144.00 86.40 0 6.28
+stroke
+arc 297.64 144.00 28.80 0 6.28
+stroke
+move_to 286.84 144.00
+line_to 308.44 144.00
+move_to 297.64 133.20
+line_to 297.64 154.80
+stroke
+set_source_rgb 0 0 0
+set_line_width 0.38
+move_to 240.01 105.88
+line_to 294.76 105.88
+move_to 300.52 105.88
+line_to 355.26 105.88
+stroke
+set_source_rgb 0 0 0
+text 241.01 97.38 ('mid', 'Sans 7', '52.74', 1, True, False)
+set_source_rgb 0 0 0
+text 301.52 97.38 ('end', 'Sans 7', '52.74', 2, True, False)

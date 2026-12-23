@@ -1,0 +1,10 @@
+--- sheet 1 of 1, 4 entries a sheet
+set_source_rgb 0 0 0
+set_line_width 0.72
+arc 297.64 144.00 86.40 0 6.28
+stroke
+arc 297.64 144.00 28.80 0 6.28
+stroke
+set_source_rgb 0 0 0
+set_line_width 0.38
+stroke

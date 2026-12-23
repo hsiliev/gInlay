@@ -1,0 +1,37 @@
+--- sheet 1 of 1, 10 entries a sheet
+set_source_rgb 0 0 0
+set_line_width 0.72
+move_to 72.00 45.36
+line_to 216.00 45.36
+line_to 216.00 46.80
+line_to 230.40 46.80
+line_to 230.40 46.80
+line_to 248.40 46.80
+line_to 248.40 45.36
+line_to 284.40 45.36
+line_to 284.40 117.36
+line_to 248.40 117.36
+line_to 248.40 115.92
+line_to 230.40 115.92
+line_to 230.40 115.92
+line_to 216.00 115.92
+line_to 216.00 117.36
+line_to 72.00 117.36
+close_path
+stroke
+set_dash [3 3]
+move_to 216.00 46.80
+line_to 216.00 115.92
+move_to 230.40 46.80
+line_to 230.40 115.92
+move_to 248.40 46.80
+line_to 248.40 115.92
+stroke
+set_dash []
+set_source_rgb 0 0 0
+set_line_width 0.38
+stroke
+set_source_rgb 0 0 0
+text 80.20 55.58 ('f0', 'Sans 7', '55.60', 0, True, False)
+set_source_rgb 0 0 0
+text 80.20 66.40 ('f1', 'Sans 7', '55.60', 0, True, False)
