@@ -533,6 +533,12 @@ class Window(Gtk.ApplicationWindow):
         self.area.queue_draw()
         n, pages = len(self.label.visible_entries()), page_count(self.label)
         editor = self.stack.get_visible_child_name() == "editor"
+        self._update_header(editor)
+        self.status.set_text(f"{n} entries · {FORMAT_NAMES[self.label.kind]}")
+        self.sheet_label.set_text(f"Sheet {self.page + 1} of {pages}" if pages > 1 else "")
+        self._update_actions(editor, pages)
+
+    def _update_header(self, editor):
         name = os.path.basename(self.path) if self.path else "Untitled"
         self.header.set_subtitle(name if editor else "")
         for w in self.editor_only:
@@ -540,15 +546,15 @@ class Window(Gtk.ApplicationWindow):
         for w in self.ready_only:
             w.set_visible(not editor and not (self.busy and w is not self.gear))
         self.stop_btn.set_visible(self.busy)
-        self.status.set_text(f"{n} entries · {FORMAT_NAMES[self.label.kind]}")
-        self.sheet_label.set_text(f"Sheet {self.page + 1} of {pages}" if pages > 1 else "")
-        en = {"undo": bool(self.undo_stack), "redo": bool(self.redo_stack), "save": editor, "print": editor,
-              "scan": not self.busy, "stop": self.busy, "prev-sheet": editor and self.page > 0,
-              "next-sheet": editor and self.page < pages - 1,
-              "insert-text": True, "insert-image": True, "entries": editor}
-        for k, v in en.items():
-            if k in self.actions:
-                self.actions[k].set_enabled(v)
+
+    def _update_actions(self, editor, pages):
+        enabled = {"undo": bool(self.undo_stack), "redo": bool(self.redo_stack), "save": editor, "print": editor,
+                   "scan": not self.busy, "stop": self.busy, "prev-sheet": editor and self.page > 0,
+                   "next-sheet": editor and self.page < pages - 1,
+                   "insert-text": True, "insert-image": True, "entries": editor}
+        for name, on in enabled.items():
+            if name in self.actions:
+                self.actions[name].set_enabled(on)
 
     def show_editor(self):
         self.stack.set_visible_child_name("editor")
@@ -611,43 +617,47 @@ class Window(Gtk.ApplicationWindow):
             return
         if ev.button == 3:
             self.popup_menu(ev)
-            return
-        if ev.button == 1 and ev.type == Gdk.EventType._2BUTTON_PRESS and it.kind == "text":
+        elif ev.button == 1:
+            self._press_item(it, ev.type, ix, iy)
+
+    def _press_item(self, it, event_type, ix, iy):
+        """Left button on an item: double click edits text, a single click starts a drag."""
+        if event_type == Gdk.EventType._2BUTTON_PRESS and it.kind == "text":
             self.edit_item(it)
-            return
-        if ev.button == 1 and ev.type == Gdk.EventType.BUTTON_PRESS:
+        elif event_type == Gdk.EventType.BUTTON_PRESS:
             mode = "resize" if self.in_handle(it, ix, iy) else "move"
             self.drag = {"mode": mode, "start": (ix, iy), "orig": (it.x, it.y, it.w, it.h), "moved": False}
 
     def on_motion(self, widget, ev):
         if not self.drag or not self.selected:
             return
-        it, d = self.selected, self.drag
+        d = self.drag
         ix, iy = self.to_inches(ev.x, ev.y)
         dx, dy = ix - d["start"][0], iy - d["start"][1]
-        shift = bool(ev.state & Gdk.ModifierType.SHIFT_MASK)
         if not d["moved"]:
             if abs(dx) + abs(dy) < PX * 2:
                 return
             self.snapshot()
             d["moved"] = True
-        ox, oy, ow, oh = d["orig"]
-        if d["mode"] == "move":
-            if shift:  # snap to horizontal or vertical motion
-                if abs(dx) >= abs(dy):
-                    dy = 0
-                else:
-                    dx = 0
-            it.x, it.y = ox + dx, oy + dy
-        else:
-            w, h = max(ow + dx, 0.1), max(oh + dy, 0.1)
-            if shift and ow > 0:
-                ratio = oh / ow
-                h = w * ratio
-            it.w, it.h = w, h
-            if it.kind == "text":
-                it.autosize = False
+        drag = self._move_item if d["mode"] == "move" else self._resize_item
+        drag(self.selected, d["orig"], dx, dy, bool(ev.state & Gdk.ModifierType.SHIFT_MASK))
         self.refresh()
+
+    @staticmethod
+    def _move_item(it, orig, dx, dy, shift):
+        if shift:  # snap to horizontal or vertical motion
+            dx, dy = (dx, 0) if abs(dx) >= abs(dy) else (0, dy)
+        it.x, it.y = orig[0] + dx, orig[1] + dy
+
+    @staticmethod
+    def _resize_item(it, orig, dx, dy, shift):
+        _x, _y, ow, oh = orig
+        w, h = max(ow + dx, 0.1), max(oh + dy, 0.1)
+        if shift and ow > 0:
+            h = w * (oh / ow)
+        it.w, it.h = w, h
+        if it.kind == "text":
+            it.autosize = False
 
     def on_query_tooltip(self, widget, x, y, _kb, tooltip):
         """Only items (text, images) can be dragged, so only they get a hint."""
