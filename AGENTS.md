@@ -93,15 +93,14 @@ comment line appear on the first sheet only.
 
 ## Current limits and known gaps
 
-- The sheet size is fixed to US Letter (`render.PAGE`), even though the print dialog offers
-  other paper.
+- The sheet size is fixed to A4 (`model.PAPER_*`), even though the print dialog offers other paper.
 - Format dimensions can only be changed by editing a saved `.ginlay` file; there is no UI.
 - `scan_folder` supports `include` and `exclude` filters that the UI does not offer.
 - `Label.title` is stored but not used.
 - Drive inspection in `Window.reload_drives` runs on the UI thread.
 - Audio CDs are detected and rejected.
 
-Possible future work (ideas, not commitments; ask before starting): A4 and other paper sizes,
+Possible future work (ideas, not commitments; ask before starting): other paper sizes,
 a page setup dialog, audio CD track lists, a booklet format, `.arj` archives, PNG or text
 export, recent files, zoom, a metric/imperial switch, copy and paste of items.
 

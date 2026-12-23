@@ -16,13 +16,13 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gdk, GdkPixbuf, Pango, PangoCairo  # noqa: E402
 
-from .model import Item, Label  # noqa: E402
+from .model import PAPER_HEIGHT, PAPER_WIDTH, Item, Label  # noqa: E402
 from .scan import human_size  # noqa: E402
 
 PT = 72.0           # points per inch
 HAIR = 0.72         # outline width
 RULE = 0.375        # ruled line width
-PAGE = (8.5 * PT, 11.0 * PT)
+PAGE = (PAPER_WIDTH * PT, PAPER_HEIGHT * PT)
 COMMENT_RESERVE = 0.30   # inches kept free below the last row for the comment line
 BOTTOM_MARGIN = 0.10     # inches kept free below the last row when there is no comment
 

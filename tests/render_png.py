@@ -14,7 +14,7 @@ if scan:
     L.spine_text = "Backup"
 L.items.append(Item(kind="text", x=0.3, y=0.2, w=2, h=0.3, text="My Backup Disc", font="Sans Bold 14", color="#aa0000"))
 dpi = 100
-s = cairo.ImageSurface(cairo.FORMAT_RGB24, int(8.5*dpi), int(11*dpi))
+s = cairo.ImageSurface(cairo.FORMAT_RGB24, round(PAGE[0]/72*dpi), round(PAGE[1]/72*dpi))
 cr = cairo.Context(s); cr.set_source_rgb(1,1,1); cr.paint(); cr.scale(dpi/72, dpi/72)
 draw_label(cr, L); s.write_to_png(out)
 print("ok", kind, len(L.entries), "entries")

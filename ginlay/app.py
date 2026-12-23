@@ -18,7 +18,7 @@ from .jobs import Cancelled  # noqa: E402
 from .prefs import Prefs  # noqa: E402
 from .widgets import FormatSwitcher, install_css  # noqa: E402
 from .dialogs import EffectsDialog, EntriesDialog, PreferencesDialog, TextDialog  # noqa: E402
-from .model import FORMAT_NAMES, Item, Label  # noqa: E402
+from .model import FORMAT_NAMES, PAPER_NAME, Item, Label  # noqa: E402
 from .render import (PAGE, PT, build_panels, capacity, draw_label, image_size, item_rect,  # noqa: E402
                      measure_text_item, page_count)
 from .scan import apply_scan, collect  # noqa: E402
@@ -980,6 +980,9 @@ class Window(Gtk.ApplicationWindow):
         op.set_n_pages(page_count(self.label))
         op.set_use_full_page(True)  # label offsets are measured from the paper corner
         op.set_unit(Gtk.Unit.POINTS)
+        setup = Gtk.PageSetup()
+        setup.set_paper_size(Gtk.PaperSize.new(PAPER_NAME))
+        op.set_default_page_setup(setup)
         if self.print_settings:
             op.set_print_settings(self.print_settings)
         op.connect("draw-page", lambda o, ctx, n: draw_label(ctx.get_cairo_context(), self.label, n))

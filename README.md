@@ -49,7 +49,7 @@ preview, Undo / Redo, **Text**, **Image**, **Files and folders**, and sheet navi
   (`%files% %folders% %spacefree% %spaceused% %pctfree% %pctused% %length% %shortdate% %longdate%`).
 - Entries that do not fit continue on further sheets; all sheets are printed.
 - Undo / redo, save / open (`.ginlay`, JSON).
-- **Print** (Ctrl+P) uses the GTK print dialog (paper choice is there).
+- Labels are laid out on A4. **Print** (Ctrl+P) opens the GTK print dialog with A4 preselected.
 
 ## Not implemented
 

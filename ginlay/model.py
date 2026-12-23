@@ -6,6 +6,12 @@ import json
 from dataclasses import dataclass, field, asdict, fields
 
 
+# The one paper the labels are laid out and printed on: A4 (GTK name and size in inches).
+PAPER_NAME = "iso_a4"
+PAPER_WIDTH, PAPER_HEIGHT = 210 / 25.4, 297 / 25.4
+BACK_WIDTH = 5.91      # standard case back, centred on the paper by default
+
+
 @dataclass
 class Entry:
     name: str
@@ -49,10 +55,10 @@ class Item:
 @dataclass
 class StandardFormat:
     """Jewel-case insert. Defaults measured from a reference printout."""
-    x: float = 1.25                # back label left edge on the sheet
+    x: float = (PAPER_WIDTH - BACK_WIDTH) / 2     # back label left edge on the sheet
     y: float = 0.63                # back label top edge
     spine_width: float = 0.25
-    back_width: float = 5.91
+    back_width: float = BACK_WIDTH
     back_height: float = 4.61
     front_width: float = 4.80
     front_height: float = 4.76
@@ -77,7 +83,7 @@ class SlimlineFormat:
 @dataclass
 class CircularFormat:
     """Round label for printing on sticky disc paper."""
-    center_x: float = 4.25
+    center_x: float = PAPER_WIDTH / 2
     center_y: float = 3.0
     inner_diameter: float = 1.5
     outer_diameter: float = 4.65
