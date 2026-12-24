@@ -393,6 +393,7 @@ def focus_and_rescan_checks(win):
     win.is_active = lambda: True
     win.stack.set_visible_child_name("ready")
     win.on_active_changed()
+    check("looks_for_drives_on_focus", len(looked) == 1, len(looked))
     win.busy = True; win.on_active_changed(); win.busy = False
     win.stack.set_visible_child_name("editor"); win.on_active_changed()
     win.stack.set_visible_child_name("ready")
