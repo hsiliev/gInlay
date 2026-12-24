@@ -1,25 +1,29 @@
 """Dev tool: screenshot the real window's pages. usage: shot.py out_prefix"""
 import scratch  # noqa: F401 - removes temporary files at exit
 import os, sys, tempfile
-import gi; gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0")
-from gi.repository import Gtk, Gdk, GLib, Gio
+import gi; gi.require_version("Gtk", "4.0"); gi.require_version("Gdk", "4.0")
+from gi.repository import Gtk, GLib, Gio
 from ginlay.app import App, Window
 sys.path.insert(0, os.path.dirname(__file__))
 
-def pump(ms=400):
+def pump(ms=1500):
     end = GLib.get_monotonic_time() + ms * 1000
     while GLib.get_monotonic_time() < end:
-        Gtk.main_iteration_do(False)
+        GLib.MainContext.default().iteration(False)
 
 def grab(win, path):
-    pump(500); w = win.get_window()
-    pb = Gdk.pixbuf_get_from_window(w, 0, 0, w.get_width(), w.get_height()); pb.savev(path, "png", [], [])
+    pump()
+    w, h = win.get_width(), win.get_height()
+    snapshot = Gtk.Snapshot()
+    Gtk.WidgetPaintable.new(win).snapshot(snapshot, w, h)
+    win.get_native().get_renderer().render_texture(snapshot.to_node(), None).save_to_png(path)
 
 class T(App):
     def __init__(self):
         super().__init__(); self.set_flags(Gio.ApplicationFlags.NON_UNIQUE)
     def do_activate(self):
-        win = Window(self); win.resize(int(os.environ.get("W", 1100)), int(os.environ.get("H", 740))); win.present(); grab(win, sys.argv[1] + "_ready.png")
+        Gtk.Settings.get_default().set_property("gtk-enable-animations", False)
+        win = Window(self); win.set_default_size(int(os.environ.get("W", 1100)), int(os.environ.get("H", 740))); win.present(); grab(win, sys.argv[1] + "_ready.png")
         root = os.path.join(tempfile.mkdtemp(), "Holiday Backup 2026")
         files = (("Photos/Italy/IMG_0001.jpg", 3_200_000), ("Photos/Italy/IMG_0002.jpg", 2_900_000),
                  ("Photos/Italy/IMG_0003.jpg", 3_100_000), ("Photos/Norway/fjord.jpg", 4_000_000),

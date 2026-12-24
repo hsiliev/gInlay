@@ -1,6 +1,6 @@
 # gInlay
 
-CD/DVD label designer and printer for Linux (GTK3 + Cairo). See `AGENTS.md` for how it works inside.
+CD/DVD label designer and printer for Linux (GTK 4 + Cairo). See `AGENTS.md` for how it works inside.
 
 > **Vibe-coded:** this app was built almost entirely by prompting an AI coding assistant
 > (Claude Code), with a human steering and testing, not hand-written line by line. Expect rough
@@ -15,14 +15,14 @@ A Debian/Ubuntu package (`.deb`) is attached to every
 
     sudo apt install ./ginlay_<version>_all.deb
 
-It pulls in the GTK dependencies and adds `ginlay` to the command line and the app menu.
+It needs GTK 4.22 or newer (Linux Mint 27, Ubuntu 26.04 or later). It pulls in the GTK dependencies and adds `ginlay` to the command line and the app menu.
 Build it yourself with `packaging/build-deb.sh <version>`.
 
 ## Run from source
 
     /usr/bin/python3 main.py [label.ginlay]
 
-Needs the system packages `python3-gi`, `python3-gi-cairo`, `gir1.2-gtk-3.0`
+Needs the system packages `python3-gi`, `python3-gi-cairo`, `gir1.2-gtk-4.0`
 (the project `.venv` cannot see them unless created with `--system-site-packages`).
 
 ## How it works

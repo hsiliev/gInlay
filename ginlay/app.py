@@ -1,4 +1,4 @@
-"""GTK3 front end, laid out like a document scanner: a header bar with Scan and settings,
+"""GTK4 front end, laid out like a document scanner: a header bar with Scan and settings,
 a "Ready to Scan" page with a drive selector, then a preview/editor page."""
 from __future__ import annotations
 
@@ -9,14 +9,14 @@ import threading
 
 import gi
 
-gi.require_version("Gtk", "3.0")
-gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from . import drives, jobs  # noqa: E402
 from .jobs import Cancelled  # noqa: E402
 from .prefs import Prefs  # noqa: E402
-from .widgets import FormatSwitcher, install_css  # noqa: E402
+from .widgets import Choice, FormatSwitcher, add_css, icon_button, install_css, margins  # noqa: E402
 from .dialogs import EffectsDialog, EntriesDialog, PreferencesDialog, TextDialog  # noqa: E402
 from .model import FORMAT_NAMES, PAPER_NAME, Item, Label  # noqa: E402
 from .render import (PAGE, PT, build_panels, capacity, draw_label, image_size, item_rect,  # noqa: E402
@@ -29,17 +29,17 @@ PX = 1 / 96          # one screen pixel in inches (arrow-key nudge)
 UNDO_LIMIT = 100
 ICON_GAP = 8         # px between a button's icon and its text
 IMAGE_FILTER_NAME = "Images (BMP, PNG, JPG, GIF, TIFF, PCX…)"
-CHOOSE = "choose"    # source-list id of the "Choose folder…" row
+CHOOSE = "choose"    # source id of the "Choose folder…" menu row
 FOLDER = "folder"    # source-list id of the folder that was chosen
 
 
-START_CSS = b"""
-combobox.start-selector button, button.start-refresh {
+START_CSS = """
+menubutton.start-selector > button, button.start-refresh {
     background: #e6e6e6; background-image: none; border: none; box-shadow: none;
     border-radius: 6px; padding: 7px 14px; font-weight: bold;
 }
-combobox.start-selector button:hover, button.start-refresh:hover { background: #dadada; }
-combobox.start-selector button:disabled, button.start-refresh:disabled { background: #eeeeee; }
+menubutton.start-selector > button:hover, button.start-refresh:hover { background: #dadada; }
+menubutton.start-selector > button:disabled, button.start-refresh:disabled { background: #eeeeee; }
 button.start-refresh { padding: 7px 10px; }
 """
 
@@ -49,15 +49,12 @@ class StartIcon(Gtk.DrawingArea):
     SIZE = 112
 
     def __init__(self):
-        super().__init__()
-        self.set_size_request(self.SIZE, self.SIZE)
-        self.set_halign(Gtk.Align.CENTER)
-        self.connect("draw", self.on_draw)
+        super().__init__(content_width=self.SIZE, content_height=self.SIZE, halign=Gtk.Align.CENTER)
+        self.set_draw_func(self.on_draw)
 
-    def on_draw(self, _w, cr):
-        a = self.get_allocation()
-        u = min(a.width, a.height) / 112.0
-        cr.translate((a.width - 112 * u) / 2, (a.height - 112 * u) / 2)
+    def on_draw(self, _w, cr, width, height):
+        u = min(width, height) / 112.0
+        cr.translate((width - 112 * u) / 2, (height - 112 * u) / 2)
         cr.scale(u, u)
         grey = (0.54, 0.54, 0.54)
 
@@ -91,17 +88,15 @@ class StartIcon(Gtk.DrawingArea):
 def labeled_button(icon: str | None, text: str, spinner: bool = False, **props) -> Gtk.Button:
     """Button with an icon (or a spinner) and text and a clear gap between them (GTK packs them tightly)."""
     btn = Gtk.Button(**props)
-    box = Gtk.Box(spacing=ICON_GAP)
+    box = Gtk.Box(spacing=ICON_GAP, halign=Gtk.Align.CENTER)
     if spinner:
         btn.spinner = Gtk.Spinner()
-        box.pack_start(btn.spinner, False, False, 0)
+        box.append(btn.spinner)
     else:
-        box.pack_start(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.BUTTON), False, False, 0)
-    label = Gtk.Label(label=text)
-    box.pack_start(label, False, False, 0)
-    btn.add(box)
-    box.show_all()  # needed for buttons that start hidden with no_show_all, or their content never appears
-    btn.text_label = label
+        box.append(Gtk.Image.new_from_icon_name(icon))
+    btn.text_label = Gtk.Label(label=text)
+    box.append(btn.text_label)
+    btn.set_child(box)
     return btn
 
 
@@ -128,20 +123,18 @@ class Window(Gtk.ApplicationWindow):
         self.cancel: threading.Event | None = None
         self.folder: str | None = None
         self.actions: dict[str, Gio.SimpleAction] = {}
-        self.sources = Gtk.ListStore(str, str)      # id, text: shared by both drive selectors
-        self.source_combos: list[Gtk.ComboBox] = []
+        self.sources: list[tuple[str, str]] = []    # (id, text) rows of the drive selector
         self._source_id = None
 
         sidebar = self._build_sidebar()
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.stack.add_named(self._build_ready_page(), "ready")
         self.stack.add_named(self._build_editor_page(sidebar), "editor")
-        self.add(self.stack)
+        self.set_child(self.stack)
         self.set_titlebar(self._build_header())
         self._add_actions()
         self.reload_drives()
         self.connect("notify::is-active", self.on_active_changed)
-        self.show_all()
         self.stack.set_visible_child_name("ready")
         self.refresh()
 
@@ -149,14 +142,14 @@ class Window(Gtk.ApplicationWindow):
     def _add_actions(self):
         app = self.get_application()
         table = (
-            ("scan", self.on_scan, None), ("stop", self.on_stop, None), ("new", self.on_new, "<Primary>n"), ("blank", self.on_blank, None),
-            ("open", self.on_open, "<Primary>o"), ("save", self.on_save, "<Primary>s"),
-            ("print", self.on_print, "<Primary>p"),
-            ("undo", self.undo, "<Primary>z"),
-            ("redo", self.redo, "<Primary>y"), ("insert-text", self.on_insert_text, "<Primary>t"),
-            ("insert-image", self.on_insert_image, "<Primary>i"), ("entries", self.on_entries, None),
+            ("scan", self.on_scan, None), ("stop", self.on_stop, None), ("new", self.on_new, "<Control>n"), ("blank", self.on_blank, None),
+            ("open", self.on_open, "<Control>o"), ("save", self.on_save, "<Control>s"),
+            ("print", self.on_print, "<Control>p"),
+            ("undo", self.undo, "<Control>z"),
+            ("redo", self.redo, "<Control>y"), ("insert-text", self.on_insert_text, "<Control>t"),
+            ("insert-image", self.on_insert_image, "<Control>i"), ("entries", self.on_entries, None),
             ("prev-sheet", lambda *_: self.go_page(-1), "Page_Up"), ("next-sheet", lambda *_: self.go_page(1), "Page_Down"),
-            ("refresh-drives", lambda *_: self.reload_drives(), "F5"), ("preferences", self.on_preferences, "<Primary>comma"), ("quit", lambda *_: self.close(), "<Primary>q"),
+            ("refresh-drives", lambda *_: self.reload_drives(), "F5"), ("preferences", self.on_preferences, "<Control>comma"), ("quit", lambda *_: self.close(), "<Control>q"),
         )
         for name, fn, accel in table:
             act = Gio.SimpleAction.new(name, None)
@@ -165,6 +158,10 @@ class Window(Gtk.ApplicationWindow):
             self.actions[name] = act
             if accel:
                 app.set_accels_for_action(f"win.{name}", [accel])
+        source = Gio.SimpleAction.new_stateful("source", GLib.VariantType("s"), GLib.Variant("s", ""))
+        source.connect("activate", lambda _a, target: self.on_source_chosen(target.get_string()))
+        self.add_action(source)
+        self.actions["source"] = source
 
     def _build_menu(self):
         menu = Gio.Menu()      # one flat list: sections would draw separator lines
@@ -173,48 +170,46 @@ class Window(Gtk.ApplicationWindow):
         return menu
 
     def _build_header(self):
-        hb = Gtk.HeaderBar(show_close_button=True, title="gInlay")
+        hb = Gtk.HeaderBar()
         self.header = hb
+        hb.set_title_widget(self._build_title())
         self.scan_btn = labeled_button("drive-optical-symbolic", "Scan", action_name="win.scan",
                                        tooltip_text="Scan the selected drive or folder")
-        self.scan_btn.get_style_context().add_class("scan-button")
+        self.scan_btn.add_css_class("scan-button")
         self.empty_btn = labeled_button("document-new-symbolic", "Empty label", action_name="win.blank",
                                         tooltip_text="Design a label without scanning anything")
         self.new_btn = labeled_button("document-new-symbolic", "New label", action_name="win.new",
                                       tooltip_text="Start a new label (Ctrl+N)")
         self.stop_btn = labeled_button(None, "Stop", spinner=True, action_name="win.stop",
-                                       tooltip_text="Stop scanning")
-        self.stop_btn.get_style_context().add_class("destructive-action")
-        self.gear = Gtk.MenuButton(popover=self._build_settings_popover(), tooltip_text="Scan settings")
-        self.gear.set_image(Gtk.Image.new_from_icon_name("emblem-system-symbolic", Gtk.IconSize.BUTTON))
+                                       tooltip_text="Stop scanning", visible=False)
+        self.stop_btn.add_css_class("destructive-action")
+        self.gear = Gtk.MenuButton(icon_name="emblem-system-symbolic", popover=self._build_settings_popover(),
+                                   tooltip_text="Scan settings")
         for w in (self.scan_btn, self.empty_btn, self.new_btn, self.stop_btn, self.gear):
             hb.pack_start(w)
-        self.stop_btn.set_no_show_all(True)
         self.ready_only = [self.scan_btn, self.empty_btn, self.gear]
-        menu = Gtk.MenuButton(menu_model=self._build_menu(), tooltip_text="Menu")
-        menu.set_image(Gtk.Image.new_from_icon_name("open-menu-symbolic", Gtk.IconSize.BUTTON))
-        hb.pack_end(menu)
+        hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self._build_menu(), tooltip_text="Menu"))
         self.editor_only = [self.new_btn]
         for icon, action, tip in (("document-print-symbolic", "win.print", "Print… (Ctrl+P)"),
                                   ("document-save-symbolic", "win.save", "Save (Ctrl+S)")):
-            b = Gtk.Button(action_name=action, tooltip_text=tip)
-            b.set_image(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.BUTTON))
+            b = icon_button(icon, action_name=action, tooltip_text=tip)
             hb.pack_end(b)
             self.editor_only.append(b)
         return hb
 
-    def _source_combo(self):
-        combo = Gtk.ComboBox(model=self.sources, id_column=0)
-        cell = Gtk.CellRendererText()
-        combo.pack_start(cell, True)
-        combo.add_attribute(cell, "text", 1)
-        combo.connect("changed", self.on_source_changed)
-        self.source_combos.append(combo)
-        return combo
+    def _build_title(self):
+        """The app name with the file name under it."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+        title = Gtk.Label(label="gInlay")
+        title.add_css_class("title")
+        self.subtitle = Gtk.Label(visible=False)
+        self.subtitle.add_css_class("subtitle")
+        box.append(title)
+        box.append(self.subtitle)
+        return box
 
     def _build_settings_popover(self):
-        pop = Gtk.Popover()
-        g = Gtk.Grid(row_spacing=8, column_spacing=10, margin=14)
+        g = Gtk.Grid(row_spacing=8, column_spacing=10, **margins(14))
         self.c_folders = Gtk.CheckButton(label="Folders only")
         self.c_archives = Gtk.CheckButton(label="Look inside zip and tar archives")
         self.s_levels = Gtk.SpinButton.new_with_range(1, 12, 1)
@@ -226,145 +221,138 @@ class Window(Gtk.ApplicationWindow):
             g.attach(w, 0, r, 2, 1)
         for w in (self.c_folders, self.c_archives):
             w.connect("toggled", self.on_rescan)
-        g.show_all()
-        pop.add(g)
-        return pop
+        return Gtk.Popover(child=g)
 
     # ------------------------------------------------------------------ pages
     def _build_ready_page(self):
         """Start screen: big icon, 'Ready to Scan', and the drive/folder selector with a refresh button.
         Scan and Empty label are in the header bar."""
-        css = Gtk.CssProvider()
-        css.load_from_data(START_CSS)
-        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        add_css(START_CSS)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=22, halign=Gtk.Align.CENTER,
-                      valign=Gtk.Align.CENTER)
+                      valign=Gtk.Align.CENTER, hexpand=True, vexpand=True)
         self.start_icon = StartIcon()
         self.start_title = Gtk.Label()
         self.start_title.set_markup('<span size="xx-large" weight="bold">Ready to Scan</span>')
-        combo = self._source_combo()
-        combo.get_style_context().add_class("start-selector")
-        combo.set_size_request(260, -1)
-        refresh = Gtk.Button(action_name="win.refresh-drives", tooltip_text="Look for drives again (F5)")
-        refresh.get_style_context().add_class("start-refresh")
-        refresh.set_image(Gtk.Image.new_from_icon_name("view-refresh-symbolic", Gtk.IconSize.BUTTON))
+        self.source_button = Gtk.MenuButton(always_show_arrow=True)
+        self.source_button.add_css_class("start-selector")
+        self.source_button.set_size_request(260, -1)
+        refresh = icon_button("view-refresh-symbolic", action_name="win.refresh-drives",
+                              tooltip_text="Look for drives again (F5)")
+        refresh.add_css_class("start-refresh")
         self.start_row = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
-        self.start_row.pack_start(combo, False, False, 0)
-        self.start_row.pack_start(refresh, False, False, 0)
+        self.start_row.append(self.source_button)
+        self.start_row.append(refresh)
         # Only shown while a scan is running.
-        self.ready_hint = Gtk.Label(no_show_all=True)
-        self.ready_hint.get_style_context().add_class("dim-label")
+        self.ready_hint = Gtk.Label(visible=False)
+        self.ready_hint.add_css_class("dim-label")
         for w in (self.start_icon, self.start_title, self.start_row, self.ready_hint):
-            box.pack_start(w, False, False, 0)
+            box.append(w)
         self.ready_box = box
         return box
 
     def _build_editor_page(self, sidebar):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         body = Gtk.Box()
-        sc = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_width=True,
-                                hexpand=False)
-        sc.add(sidebar)
-        body.pack_start(sc, False, False, 0)
-        body.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
-        self.area = Gtk.DrawingArea(can_focus=True)
-        self.area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK |
-                             Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.KEY_PRESS_MASK)
-        self.area.connect("draw", self.on_draw)
-        self.area.connect("button-press-event", self.on_press)
-        self.area.connect("button-release-event", self.on_release)
-        self.area.connect("motion-notify-event", self.on_motion)
-        self.area.connect("key-press-event", self.on_key)
+        body.append(Gtk.ScrolledWindow(child=sidebar, hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                       propagate_natural_width=True, hexpand=False))
+        body.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+        body.append(self._build_preview())
+        page.append(body)
+        page.append(self._build_bottom_bar())
+        return page
+
+    def _build_preview(self):
+        self.area = Gtk.DrawingArea(focusable=True, hexpand=True, vexpand=True)
+        self.area.set_draw_func(self.on_draw)
+        self.area.set_size_request(240, 320)
         self.area.set_has_tooltip(True)
         self.area.connect("query-tooltip", self.on_query_tooltip)
-        self.area.set_size_request(240, 320)
-        self.area.set_hexpand(True)
-        self.area.set_vexpand(True)
-        body.pack_start(self.area, True, True, 0)
-        page.pack_start(body, True, True, 0)
+        click = Gtk.GestureClick(button=0)
+        click.connect("pressed", lambda g, n, x, y: self.on_press(x, y, g.get_current_button(), n))
+        drag = Gtk.GestureDrag()
+        drag.connect("drag-update", self._on_drag_update)
+        drag.connect("drag-end", lambda *_: self.on_release())
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", lambda _c, keyval, *_: self.on_key(keyval))
+        for controller in (click, drag, keys):
+            self.area.add_controller(controller)
+        drag.group(click)     # one button press feeds both
+        return self.area
 
+    def _on_drag_update(self, gesture, dx, dy):
+        _ok, x, y = gesture.get_start_point()
+        self.on_motion(x + dx, y + dy, gesture.get_current_event_state())
+
+    def _build_bottom_bar(self):
         bar = Gtk.ActionBar()
-
         # status on the left, undo/redo centred, sheet navigation on the right
         self.status = Gtk.Label(xalign=0)
-        self.status.get_style_context().add_class("dim-label")
+        self.status.add_css_class("dim-label")
         bar.pack_start(self.status)
         centre = Gtk.Box(spacing=6)
         for icon, action, tip in (("edit-undo-symbolic", "win.undo", "Undo (Ctrl+Z)"),
                                   ("edit-redo-symbolic", "win.redo", "Redo (Ctrl+Y)")):
-            b = Gtk.Button(action_name=action, tooltip_text=tip, relief=Gtk.ReliefStyle.NONE)
-            b.set_image(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.BUTTON))
-            centre.pack_start(b, False, False, 0)
+            centre.append(icon_button(icon, action_name=action, tooltip_text=tip, has_frame=False))
         bar.set_center_widget(centre)
+        self.centre = centre
         self.sheet_label = Gtk.Label()
-        nxt = Gtk.Button(action_name="win.next-sheet", tooltip_text="Next sheet (Page Down)")
-        nxt.set_image(Gtk.Image.new_from_icon_name("go-next-symbolic", Gtk.IconSize.BUTTON))
-        prv = Gtk.Button(action_name="win.prev-sheet", tooltip_text="Previous sheet (Page Up)")
-        prv.set_image(Gtk.Image.new_from_icon_name("go-previous-symbolic", Gtk.IconSize.BUTTON))
+        nxt = icon_button("go-next-symbolic", action_name="win.next-sheet", tooltip_text="Next sheet (Page Down)")
+        prv = icon_button("go-previous-symbolic", action_name="win.prev-sheet", tooltip_text="Previous sheet (Page Up)")
         bar.pack_end(nxt)
         bar.pack_end(self.sheet_label)
         bar.pack_end(prv)
-        page.pack_start(bar, False, False, 0)
-        return page
+        return bar
 
     def _build_sidebar(self):
         """Preferences-style sidebar: bold section headings over rounded cards of label-left, control-right rows."""
         install_css()
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=14, spacing=0)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, **margins(14))
         box.set_size_request(290, -1)
 
         def heading(text):
             lab = Gtk.Label(xalign=0, margin_top=12, margin_bottom=5, margin_start=2)
             lab.set_markup(f"<b>{GLib.markup_escape_text(text)}</b>")
-            box.pack_start(lab, False, False, 0)
+            box.append(lab)
 
         def card(*rows):
             c = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-            c.get_style_context().add_class("prefs-card")
+            c.add_css_class("prefs-card")
             for i, r in enumerate(rows):
                 if i:
-                    c.pack_start(Gtk.Separator(), False, False, 0)
-                c.pack_start(r, False, False, 0)
-            box.pack_start(c, False, False, 0)
+                    c.append(Gtk.Separator())
+                c.append(r)
+            box.append(c)
             return c
 
         def row(title, control, expand=False):
             r = Gtk.Box(spacing=10, margin_start=12, margin_end=12, margin_top=4, margin_bottom=4)
             r.set_size_request(-1, 30)
-            lab = Gtk.Label(label=title, xalign=0)
-            r.pack_start(lab, not expand, not expand, 0)
+            r.append(Gtk.Label(label=title, xalign=0, hexpand=not expand))
             if isinstance(control, Gtk.Entry):  # clicking the row name puts the cursor in the field
-                ev = Gtk.EventBox()
-                ev.add(r)
-                ev.connect("button-press-event", lambda *_: (control.grab_focus(), False)[1])
-                r.show_all()
-                row_widget = ev
-            else:
-                row_widget = r
+                click = Gtk.GestureClick()
+                click.connect("released", lambda *_: control.grab_focus())
+                r.add_controller(click)
             control.set_valign(Gtk.Align.CENTER)
-            r.pack_end(control, expand, expand, 0)
-            return row_widget
+            control.set_hexpand(expand)
+            r.append(control)
+            return r
 
         self.c_kind = FormatSwitcher(FORMAT_NAMES)
         self.c_kind.set_active_id(self.label.kind)
         self.e_spine = Gtk.Entry(max_length=256, width_chars=12, xalign=1.0)
-        self.e_font = Gtk.FontButton(font=self.label.font)
-        self.e_font.set_use_font(False)
-        self.e_font.get_style_context().add_class("flat")
+        self.e_font = Gtk.FontDialogButton(dialog=Gtk.FontDialog(),
+                                           font_desc=Pango.FontDescription(self.label.font))
+        self.e_font.add_css_class("flat")
         self.c_rules = Gtk.Switch(active=True)
         self.c_crop = Gtk.Switch(active=True)
-        self.c_back = Gtk.ComboBoxText()
-        self.c_back.append("same", "Same as bottom")
-        self.c_back.append("continue", "Second page")
-        self.c_back.set_active_id("same")
-        self.c_back.set_tooltip_text("Repeat the front list on the back side, or continue the list there as a second page")
+        self.c_back = Choice([("same", "Same as bottom"), ("continue", "Second page")], "same",
+                             tooltip_text="Repeat the front list on the back side, or continue the list there as a second page")
 
-        box.pack_start(self.c_kind, False, False, 0)
+        box.append(self.c_kind)
         heading("Content")
 
         def tool_row(icon, text, action, tip):
-            btn = labeled_button(icon, text, action_name=action, tooltip_text=tip, relief=Gtk.ReliefStyle.NONE,
-                                 halign=Gtk.Align.FILL)
+            btn = labeled_button(icon, text, action_name=action, tooltip_text=tip, has_frame=False)
             btn.get_child().set_halign(Gtk.Align.START)
             btn.set_size_request(-1, 30)
             return btn
@@ -376,18 +364,19 @@ class Window(Gtk.ApplicationWindow):
         heading("Text")
         text_card = card(row("Spine text", self.e_spine, expand=True), row("Font", self.e_font),
                          row("Back side", self.c_back))
-        self.back_row = text_card.get_children()[-1]
+        self.back_row = text_card.get_last_child()
         heading("Print")
         card(row("Ruled lines", self.c_rules), row("Crop marks", self.c_crop))
-
-        self.c_kind.connect("changed", self.on_kind)
-        self.c_back.connect("changed", self.on_edit, self.c_back)
-        for w in (self.e_spine,):
-            w.connect("changed", self.on_edit, w)
-        self.e_font.connect("font-set", self.on_edit, self.e_font)
-        for w in (self.c_rules, self.c_crop):
-            w.connect("notify::active", self.on_edit, w)
+        self._connect_sidebar()
         return box
+
+    def _connect_sidebar(self):
+        """The controls that change the label, each with its signal and handler."""
+        self.edit_signals = [(self.c_kind, self.c_kind.connect("changed", self.on_kind))]
+        for w, signal in ((self.c_back, "notify::selected"), (self.e_spine, "changed"),
+                          (self.e_font, "notify::font-desc"), (self.c_rules, "notify::active"),
+                          (self.c_crop, "notify::active")):
+            self.edit_signals.append((w, w.connect(signal, self.on_edit, w)))
 
     def on_active_changed(self, *_):
         """Re-check the drives whenever the window regains focus (a disc may have been inserted)."""
@@ -396,50 +385,60 @@ class Window(Gtk.ApplicationWindow):
 
     # ------------------------------------------------------------------ drive selector
     def reload_drives(self):
-        keep = self._source_id
-        self.sources.clear()
+        keep, listed = self._source_id, self.sources
+        self.sources = []
         for d in drives.list_drives():
             media = drives.inspect(d.device)
             what = {"none": "no disc", "audio": "audio CD (not supported)", "data": media.label or "data disc"}[media.kind]
-            self.sources.append([f"dev:{d.device}", f"{d.name} — {what}"])
+            self.sources.append((f"dev:{d.device}", f"{d.name} — {what}"))
         if self.folder:
-            self.sources.append([FOLDER, f"Folder: {os.path.basename(self.folder.rstrip('/')) or self.folder}"])
-        self.sources.append([CHOOSE, "Choose folder…"])
-        self.set_source(keep if keep and self._has_source(keep) else self.sources[0][0] if len(self.sources) > 1 else CHOOSE)
+            self.sources.append((FOLDER, f"Folder: {os.path.basename(self.folder.rstrip('/')) or self.folder}"))
+        first = self.sources[0][0] if self.sources else None
+        self.sources.append((CHOOSE, "Choose folder…"))
+        if self.sources != listed:      # replacing the menu closes it, so only do that when the drives changed
+            self.source_button.set_menu_model(self._source_menu())
+        self.set_source(keep if self._has_source(keep) else first)
+
+    def _source_menu(self):
+        menu = Gio.Menu()
+        for sid, text in self.sources:
+            item = Gio.MenuItem.new(text.replace("_", "__"), None)
+            item.set_action_and_target_value("win.source", GLib.Variant("s", sid))
+            menu.append_item(item)
+        return menu
 
     def _has_source(self, sid):
-        return any(r[0] == sid for r in self.sources)
+        return any(s == sid for s, _text in self.sources)
 
     def set_source(self, sid):
-        self._source_id = sid if sid != CHOOSE else self._source_id
-        for c in self.source_combos:
-            c.handler_block_by_func(self.on_source_changed)
-            c.set_active_id(self._source_id)
-            c.handler_unblock_by_func(self.on_source_changed)
+        self._source_id = sid
+        self.actions["source"].set_state(GLib.Variant("s", sid or ""))
+        self.source_button.set_label(next((t for s, t in self.sources if s == sid), "Choose folder…"))
 
-    def on_source_changed(self, combo):
-        sid = combo.get_active_id()
-        if sid is None:
-            return
+    def on_source_chosen(self, sid):
         if sid != CHOOSE:
             self.set_source(sid)
             return
-        previous = self._source_id
-        path = self.choose_folder()
-        if path:
-            self.folder = path
-            self.reload_drives()
-            self.set_source(FOLDER)
-        else:
-            self.set_source(previous)
+        self.choose_folder(self.use_folder)
 
-    def choose_folder(self):
-        dlg = Gtk.FileChooserDialog(title="Choose a folder to catalogue", transient_for=self,
-                                    action=Gtk.FileChooserAction.SELECT_FOLDER)
-        dlg.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Choose", Gtk.ResponseType.OK)
-        path = dlg.get_filename() if dlg.run() == Gtk.ResponseType.OK else None
-        dlg.destroy()
-        return path
+    def use_folder(self, path):
+        self.folder = path
+        self.reload_drives()
+        self.set_source(FOLDER)
+
+    def choose_folder(self, then):
+        dlg = Gtk.FileDialog(title="Choose a folder to catalogue", accept_label="Choose")
+        self._ask_path(dlg.select_folder, dlg.select_folder_finish, then)
+
+    def _ask_path(self, ask, finish, then):
+        """Show a file dialog; then(path) runs unless it is dismissed."""
+        def answered(_dialog, result):
+            try:
+                chosen = finish(result)
+            except GLib.Error:       # dismissed
+                return
+            then(chosen.get_path())
+        ask(self, None, answered)
 
     # ------------------------------------------------------------------ undo / redo
     def snapshot(self, key=None):
@@ -485,10 +484,10 @@ class Window(Gtk.ApplicationWindow):
         L.spine_text = self.e_spine.get_text()
         L.show_rules = self.c_rules.get_active()
         L.crop_marks = self.c_crop.get_active()
-        L.back_mode = self.c_back.get_active_id() or "same"
-        font = self.e_font.get_font()
-        if font:
-            L.font = font
+        L.back_mode = self.c_back.get_key()
+        font = self.e_font.get_font_desc()
+        if font and src is self.e_font:
+            L.font = font.to_string()
         self.refresh()
 
     def on_kind(self, combo):
@@ -509,18 +508,16 @@ class Window(Gtk.ApplicationWindow):
 
     def load_into_ui(self):
         L = self.label
-        widgets = (self.e_spine, self.c_rules,
-                   self.c_crop, self.e_font, self.c_kind, self.c_back)
-        for w in widgets:
-            w.handler_block_by_func(self.on_edit if w is not self.c_kind else self.on_kind)
-        self.c_back.set_active_id(L.back_mode)
+        for w, handler in self.edit_signals:
+            w.handler_block(handler)
+        self.c_back.set_key(L.back_mode)
         self.e_spine.set_text(L.spine_text)
         self.c_rules.set_active(L.show_rules)
         self.c_crop.set_active(L.crop_marks)
-        self.e_font.set_font(L.font)
+        self.e_font.set_font_desc(Pango.FontDescription(L.font))
         self.c_kind.set_active_id(L.kind)
-        for w in widgets:
-            w.handler_unblock_by_func(self.on_edit if w is not self.c_kind else self.on_kind)
+        for w, handler in self.edit_signals:
+            w.handler_unblock(handler)
 
     def go_page(self, delta):
         self.page = min(max(self.page + delta, 0), page_count(self.label) - 1)
@@ -540,7 +537,8 @@ class Window(Gtk.ApplicationWindow):
 
     def _update_header(self, editor):
         name = os.path.basename(self.path) if self.path else "Untitled"
-        self.header.set_subtitle(name if editor else "")
+        self.subtitle.set_text(name if editor else "")
+        self.subtitle.set_visible(editor)
         for w in self.editor_only:
             w.set_visible(editor)
         for w in self.ready_only:
@@ -564,12 +562,11 @@ class Window(Gtk.ApplicationWindow):
     def sheet_size(self):
         return PAGE
 
-    def on_draw(self, widget, cr):
-        a = widget.get_allocation()
+    def on_draw(self, _area, cr, width, height):
         pw, ph = self.sheet_size()
         # Fit the sheet to the window and centre it; the mouse mapping uses the same offset.
-        self.scale = max(min((a.width - 2 * MARGIN) / pw, (a.height - 2 * MARGIN) / ph), 0.05)
-        self.offset = ((a.width - pw * self.scale) / 2, (a.height - ph * self.scale) / 2)
+        self.scale = max(min((width - 2 * MARGIN) / pw, (height - 2 * MARGIN) / ph), 0.05)
+        self.offset = ((width - pw * self.scale) / 2, (height - ph * self.scale) / 2)
         cr.set_source_rgb(0.85, 0.85, 0.85)
         cr.paint()
         cr.translate(*self.offset)
@@ -606,33 +603,34 @@ class Window(Gtk.ApplicationWindow):
         hs = HANDLE / (self.scale * PT)
         return it.x + it.w - hs <= ix <= it.x + it.w and it.y + it.h - hs <= iy <= it.y + it.h
 
-    def on_press(self, widget, ev):
-        widget.grab_focus()
-        ix, iy = self.to_inches(ev.x, ev.y)
+    def on_press(self, x, y, button=1, n_press=1):
+        self.area.grab_focus()
+        ix, iy = self.to_inches(x, y)
         it = self.selected if (self.selected in self.label.items and self.in_handle(self.selected, ix, iy)) \
             else self.item_at(ix, iy)
         self.selected = it
         self.area.queue_draw()
         if it is None:
             return
-        if ev.button == 3:
-            self.popup_menu(ev)
-        elif ev.button == 1:
-            self._press_item(it, ev.type, ix, iy)
+        if button == 3:
+            self.popup_menu(x, y)
+        elif button == 1:
+            self._press_item(it, n_press, ix, iy)
 
-    def _press_item(self, it, event_type, ix, iy):
-        """Left button on an item: double click edits text, a single click starts a drag."""
-        if event_type == Gdk.EventType._2BUTTON_PRESS and it.kind == "text":
+    def _press_item(self, it, n_press, ix, iy):
+        """Left button on an item: double click edits text, otherwise a drag starts."""
+        if n_press == 2 and it.kind == "text":
+            self.drag = None
             self.edit_item(it)
-        elif event_type == Gdk.EventType.BUTTON_PRESS:
+        else:
             mode = "resize" if self.in_handle(it, ix, iy) else "move"
             self.drag = {"mode": mode, "start": (ix, iy), "orig": (it.x, it.y, it.w, it.h), "moved": False}
 
-    def on_motion(self, widget, ev):
+    def on_motion(self, x, y, state=0):
         if not self.drag or not self.selected:
             return
         d = self.drag
-        ix, iy = self.to_inches(ev.x, ev.y)
+        ix, iy = self.to_inches(x, y)
         dx, dy = ix - d["start"][0], iy - d["start"][1]
         if not d["moved"]:
             if abs(dx) + abs(dy) < PX * 2:
@@ -640,7 +638,7 @@ class Window(Gtk.ApplicationWindow):
             self.snapshot()
             d["moved"] = True
         drag = self._move_item if d["mode"] == "move" else self._resize_item
-        drag(self.selected, d["orig"], dx, dy, bool(ev.state & Gdk.ModifierType.SHIFT_MASK))
+        drag(self.selected, d["orig"], dx, dy, bool(state & Gdk.ModifierType.SHIFT_MASK))
         self.refresh()
 
     @staticmethod
@@ -669,48 +667,57 @@ class Window(Gtk.ApplicationWindow):
                          + (", double-click edits" if it.kind == "text" else ""))
         return True
 
-    def on_release(self, widget, ev):
+    def on_release(self):
         self.drag = None
 
-    def on_key(self, widget, ev):
+    def on_key(self, keyval):
         it = self.selected if self.selected in self.label.items else None
         if it is None:
             return False
         step = {Gdk.KEY_Left: (-PX, 0), Gdk.KEY_Right: (PX, 0), Gdk.KEY_Up: (0, -PX), Gdk.KEY_Down: (0, PX)}
-        if ev.keyval in step:
+        if keyval in step:
             self.snapshot("nudge")
-            it.x, it.y = it.x + step[ev.keyval][0], it.y + step[ev.keyval][1]
+            it.x, it.y = it.x + step[keyval][0], it.y + step[keyval][1]
             self.refresh()
             return True
-        if ev.keyval in (Gdk.KEY_Delete, Gdk.KEY_BackSpace):
+        if keyval in (Gdk.KEY_Delete, Gdk.KEY_BackSpace):
             self.delete_item(it)
             return True
-        if ev.keyval == Gdk.KEY_Escape:
+        if keyval == Gdk.KEY_Escape:
             self.selected = None
             self.area.queue_draw()
             return True
         return False
 
-    def popup_menu(self, ev):
-        it = self.selected
-        menu = Gtk.Menu()
-
-        def add(text, fn):
-            mi = Gtk.MenuItem(label=text)
-            mi.connect("activate", lambda *_: fn())
-            menu.append(mi)
-
-        if it.kind == "text":
-            add("Edit text…", lambda: self.edit_item(it))
-        add("Center on label", lambda: self.center_item(it))
-        add("Place below the text" if it.layer == "above" else "Place above the text", lambda: self.toggle_layer(it))
+    def item_commands(self, it):
+        """(text, function) rows of the context menu of an item."""
+        rows = [("Edit text…", lambda: self.edit_item(it))] if it.kind == "text" else []
+        rows += [("Center on label", lambda: self.center_item(it)),
+                 ("Place below the text" if it.layer == "above" else "Place above the text", lambda: self.toggle_layer(it))]
         if it.kind == "image":
-            add("Remove background" if it.background else "Make background", lambda: self.toggle_background(it))
-            add("Effects…", lambda: EffectsDialog(self, it))
-        add("Bring to front", lambda: self.to_front(it))
-        add("Delete", lambda: self.delete_item(it))
-        menu.show_all()
-        menu.popup_at_pointer(ev)
+            rows += [("Remove background" if it.background else "Make background", lambda: self.toggle_background(it)),
+                     ("Effects…", lambda: EffectsDialog(self, it))]
+        return rows + [("Bring to front", lambda: self.to_front(it)), ("Delete", lambda: self.delete_item(it))]
+
+    def popup_menu(self, x, y):
+        menu, group = Gio.Menu(), Gio.SimpleActionGroup()
+        for n, (text, fn) in enumerate(self.item_commands(self.selected)):
+            act = Gio.SimpleAction.new(str(n), None)
+            act.connect("activate", lambda _a, _p, fn=fn: fn())
+            group.add_action(act)
+            menu.append(text, f"item.{n}")
+        self.area.insert_action_group("item", group)
+        pop = Gtk.PopoverMenu.new_from_model(menu)
+        pop.set_parent(self.area)
+        pop.set_has_arrow(False)
+        pop.set_halign(Gtk.Align.START)
+        at = Gdk.Rectangle()
+        at.x, at.y, at.width, at.height = int(x), int(y), 1, 1
+        pop.set_pointing_to(at)
+        # unparent after the chosen action has run
+        pop.connect("closed", lambda p: GLib.idle_add(lambda: p.unparent() or False))
+        pop.popup()
+        return pop
 
     # ------------------------------------------------------------------ item operations
     def delete_item(self, it):
@@ -757,37 +764,22 @@ class Window(Gtk.ApplicationWindow):
         self.snapshot()
         self.label.items.append(it)
         self.selected = it
-        if not self.run_text_dialog(it):
-            return
         self.refresh()
+        return self.run_text_dialog(it)
 
     def edit_item(self, it):
         self.snapshot()
-        self.run_text_dialog(it)
+        return self.run_text_dialog(it)
 
-    def run_text_dialog(self, it) -> bool:
-        dlg = TextDialog(self, it)
-        while True:
-            resp = dlg.run()
-            if resp != Gtk.ResponseType.APPLY:
-                break
-        dlg.destroy()
-        if resp != Gtk.ResponseType.OK:
-            self.revert_last()
-            return False
-        return True
+    def run_text_dialog(self, it):
+        """Edit a text item; cancelling takes back the change made since the last snapshot."""
+        return TextDialog(self, it, lambda ok: None if ok else self.revert_last())
 
     def on_insert_image(self, *_):
-        dlg = Gtk.FileChooserDialog(title="Insert image", transient_for=self, action=Gtk.FileChooserAction.OPEN)
-        dlg.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Insert", Gtk.ResponseType.OK)
-        flt = Gtk.FileFilter()
-        flt.set_name(IMAGE_FILTER_NAME)
+        flt = Gtk.FileFilter(name=IMAGE_FILTER_NAME)
         flt.add_pixbuf_formats()
-        dlg.add_filter(flt)
-        path = dlg.get_filename() if dlg.run() == Gtk.ResponseType.OK else None
-        dlg.destroy()
-        if path:
-            self.insert_image(path)
+        dlg = Gtk.FileDialog(title="Insert image", accept_label="Insert", default_filter=flt)
+        self._ask_path(dlg.open, dlg.open_finish, self.insert_image)
 
     def insert_image(self, path):
         self.show_editor()
@@ -834,9 +826,7 @@ class Window(Gtk.ApplicationWindow):
             self.stop_btn.spinner.stop()
         self.ready_hint.set_text(message)
         self.ready_hint.set_visible(busy)
-        win = self.get_window()
-        if win:
-            win.set_cursor(Gdk.Cursor.new_from_name(Gdk.Display.get_default(), "wait") if busy else None)
+        self.set_cursor_from_name("wait" if busy else None)
         self.refresh()
 
     def run_async(self, work, done):
@@ -870,16 +860,11 @@ class Window(Gtk.ApplicationWindow):
         if self.busy:
             return
         if sid and sid.startswith("dev:"):
-            self.scan_drive(sid[4:], next((r[1] for r in self.sources if r[0] == sid), sid))
+            self.scan_drive(sid[4:], next((t for s, t in self.sources if s == sid), sid))
         elif sid == FOLDER and self.folder:
             self.scan_path_async(self.folder)
         else:
-            path = self.choose_folder()
-            if path:
-                self.folder = path
-                self.reload_drives()
-                self.set_source(FOLDER)
-                self.scan_path_async(path)
+            self.choose_folder(lambda path: (self.use_folder(path), self.scan_path_async(path)))
 
     def scan_path_async(self, path, name=""):
         opts = self.scan_options()
@@ -939,12 +924,8 @@ class Window(Gtk.ApplicationWindow):
         self.entries_dlg.connect("destroy", lambda *_: setattr(self, "entries_dlg", None))
 
     def on_open(self, *_):
-        dlg = Gtk.FileChooserDialog(title="Open label", transient_for=self, action=Gtk.FileChooserAction.OPEN)
-        dlg.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Open", Gtk.ResponseType.OK)
-        path = dlg.get_filename() if dlg.run() == Gtk.ResponseType.OK else None
-        dlg.destroy()
-        if path:
-            self.open_path(path)
+        dlg = Gtk.FileDialog(title="Open label", accept_label="Open")
+        self._ask_path(dlg.open, dlg.open_finish, self.open_path)
 
     def open_path(self, path):
         try:
@@ -962,18 +943,19 @@ class Window(Gtk.ApplicationWindow):
         self.refresh()
 
     def on_save(self, *_):
-        if not self.path:
-            dlg = Gtk.FileChooserDialog(title="Save label", transient_for=self, action=Gtk.FileChooserAction.SAVE)
-            dlg.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Save", Gtk.ResponseType.OK)
-            dlg.set_current_name("label.ginlay")
-            dlg.set_do_overwrite_confirmation(True)
-            path = dlg.get_filename() if dlg.run() == Gtk.ResponseType.OK else None
-            dlg.destroy()
-            if not path:
-                return
+        if self.path:
+            self.save_to(self.path)
+            return
+        dlg = Gtk.FileDialog(title="Save label", accept_label="Save", initial_name="label.ginlay")
+
+        def chosen(path):
             self.path = path
+            self.save_to(path)
+        self._ask_path(dlg.save, dlg.save_finish, chosen)
+
+    def save_to(self, path):
         try:
-            with open(self.path, "w", encoding="utf-8") as fh:
+            with open(path, "w", encoding="utf-8") as fh:
                 fh.write(self.label.to_json())
         except OSError as exc:
             self.error(f"Cannot save: {exc}")
@@ -1005,10 +987,7 @@ class Window(Gtk.ApplicationWindow):
             self.error("Printing failed.")
 
     def error(self, msg):
-        d = Gtk.MessageDialog(transient_for=self, message_type=Gtk.MessageType.ERROR,
-                              buttons=Gtk.ButtonsType.CLOSE, text=msg)
-        d.run()
-        d.destroy()
+        Gtk.AlertDialog(message=msg).show(self)
 
 
 ICON_PATH = os.path.join(os.path.dirname(__file__), "icons", "org.ginlay.GInlay.svg")
@@ -1022,10 +1001,9 @@ class App(Gtk.Application):
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
-        try:                                   # windows get the icon even when it is not installed in a theme
-            Gtk.Window.set_default_icon_from_file(ICON_PATH)
-        except GLib.Error:
-            pass
+        # windows get the icon even when it is not installed in a theme
+        Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(os.path.dirname(ICON_PATH))
+        Gtk.Window.set_default_icon_name("org.ginlay.GInlay")
 
     def do_activate(self):
         (self.props.active_window or Window(self)).present()

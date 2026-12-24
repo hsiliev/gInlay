@@ -50,13 +50,7 @@ class Text:
 
 def drawing(label):
     """Every drawing call for every sheet of the label."""
-    real = r._layout, r._text_at, r.Gdk.cairo_set_source_pixbuf
-
-    def pixbuf(cr, pb, x, y):
-        cr.ops.append(f"pixbuf {pb.get_width()}x{pb.get_height()} at {fmt(float(x))} {fmt(float(y))}")
-        real[2](cr, pb, x, y)
-
-    r.Gdk.cairo_set_source_pixbuf = pixbuf
+    real = r._layout, r._text_at
     r._layout = lambda _cr, *a, **k: Text(*a, **k)
     r._text_at = lambda cr, lay, x, y: cr.ops.append(f"text {fmt(float(x))} {fmt(float(y))} {lay.spec}")
     try:
@@ -68,7 +62,7 @@ def drawing(label):
             out += cr.ops
         return "\n".join(out) + "\n"
     finally:
-        r._layout, r._text_at, r.Gdk.cairo_set_source_pixbuf = real
+        r._layout, r._text_at = real
 
 
 def small(kind="standard", n=0, **kw):
@@ -234,6 +228,27 @@ def check_boundaries():
     assert r._ring_row(0, 1000, ro - 0.001, 0, 1000, 1000) is None
 
 
+def check_images():
+    """A picture is drawn without deprecated calls, with its colours and transparency intact."""
+    path = os.path.join(tempfile.mkdtemp(), "half.png")
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, 2, 2)
+    cr = cairo.Context(s)
+    cr.set_source_rgba(0, 0.4, 0, 0.5)
+    cr.paint()
+    s.write_to_png(path)
+    out = cairo.ImageSurface(cairo.FORMAT_ARGB32, 2, 2)
+    def deprecated(*_):
+        raise AssertionError("Gdk.cairo_set_source_pixbuf is deprecated in GTK 4")
+    real, r.Gdk.cairo_set_source_pixbuf = r.Gdk.cairo_set_source_pixbuf, deprecated
+    try:
+        r._draw_image(cairo.Context(out), path, 0, 0, 2, 2)
+    finally:
+        r.Gdk.cairo_set_source_pixbuf = real
+    b, g, red, a = bytes(out.get_data()[:4])
+    assert (b, red) == (0, 0) and abs(g - 0.4 * a) < 2 and 126 < a < 130, (b, g, red, a)
+    assert r.image_size(path) == (2, 2) and r.image_size("/nonexistent.png") is None
+
+
 def check_items():
     a, b = r.Panel("a", 0, 0, 72, 72), r.Panel("b", 100, 0, 72, 72)
     for point in ((100, 0), (172, 72), (136, 36)):
@@ -276,4 +291,5 @@ if __name__ == "__main__":
     check_layouts()
     check_boundaries()
     check_items()
+    check_images()
     print("render: all checks passed")

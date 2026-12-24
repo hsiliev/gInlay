@@ -3,7 +3,7 @@ import scratch  # noqa: F401 - removes temporary files at exit
 import os, re, tempfile, types, zlib
 os.environ["LC_ALL"] = os.environ["LC_PAPER"] = "en_US.UTF-8"    # a US Letter locale must not change the paper
 import gi
-gi.require_version("Gtk", "3.0")
+gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk
 from ginlay.app import Window
 from ginlay.model import Label

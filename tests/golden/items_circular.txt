@@ -8,7 +8,7 @@ clip
 save
 translate 222.04 68.40
 scale 3.78 7.56
-pixbuf 40x20 at 0.00 0.00
+surface 40x20 at 0.00 0.00
 paint
 restore
 restore
@@ -92,7 +92,7 @@ restore
 save
 translate 144.00 72.00
 scale 1.80 1.80
-pixbuf 40x20 at 0.00 0.00
+surface 40x20 at 0.00 0.00
 paint
 restore
 save

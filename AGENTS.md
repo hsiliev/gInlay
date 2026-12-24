@@ -5,13 +5,13 @@ Notes for AI coding agents (and people) continuing work on gInlay. User-facing d
 
 ## What it is
 
-A GTK3 + Cairo desktop app, written in Python, that designs and prints CD/DVD case inserts
+A GTK 4 (4.22 or newer) + Cairo desktop app, written in Python, that designs and prints CD/DVD case inserts
 and disc labels. The main target is Linux Mint Cinnamon; it ships as a `.deb`.
 
 ## Commands
 
 Use the system Python (`/usr/bin/python3`): the GTK bindings come from distro packages
-(`python3-gi`, `python3-gi-cairo`, `gir1.2-gtk-3.0`). `python3-pil` and `python3-numpy` are
+(`python3-gi`, `python3-gi-cairo`, `gir1.2-gtk-4.0`). `python3-pil` and `python3-numpy` are
 optional and only needed for image effects.
 
     /usr/bin/python3 main.py [label.ginlay]                  # run
@@ -25,8 +25,10 @@ optional and only needed for image effects.
     packaging/build-deb.sh 0.0.0                             # note: deletes ./build first
 
 CI does not run the `drive_*.py` checks, so run them yourself after UI changes. To run them without
-windows on your desktop, start `broadwayd :5` and set `GDK_BACKEND=broadway BROADWAY_DISPLAY=:5`;
-use a fresh `broadwayd` for each script, as it crashes when a second one connects.
+windows on your desktop, start `gtk4-broadwayd :5` and set `GDK_BACKEND=broadway BROADWAY_DISPLAY=:5`;
+use a fresh one for each script. Broadway aborts on any drag and drop (a GTK bug): try that on X11,
+for example inside `Xephyr`. File and print dialogs come from the desktop portal;
+`GDK_DEBUG=no-portals` keeps them in the app's own display.
 
 `tests/test_render.py` compares every drawing call with `tests/golden/`; review that diff when it
 changes. Set `GINLAY_CONFIG` to a temporary folder in tests so the real preferences are never
@@ -44,7 +46,7 @@ touched, and `import scratch` before creating temporary files so they are remove
 | `ginlay/prefs.py` | Preferences stored in `~/.config/ginlay/preferences.json` |
 | `ginlay/app.py` | Main window: start page, editor, mouse and keyboard handling, undo, file and print actions |
 | `ginlay/dialogs.py` | Entry, Files and Folders, Preferences, Text and Image effects dialogs |
-| `ginlay/widgets.py` | Format switcher, comment editor with macro chips, CSS |
+| `ginlay/widgets.py` | Format switcher, keyed drop-down, comment editor with macro chips, CSS |
 | `packaging/` | `.deb` build script, control file, desktop entry |
 | `.github/workflows/` | `tests.yml` (push and PR), `release.yml` (publishing a release builds and attaches the `.deb`) |
 
@@ -55,6 +57,8 @@ touched, and `import scratch` before creating temporary files so they are remove
 - **Units.** The model is in inches from the top-left corner of the paper; rendering is in
   points (`PT = 72`).
 - **`model.py` has no GTK imports.** Keep it that way.
+- **Nothing blocks.** GTK 4 has no `run()`: dialogs take a callback (`dialogs.Dialog`,
+  `Window._ask_path`). Use no deprecated GTK APIs.
 - **Undo** is a stack of JSON snapshots. Call `Window.snapshot()` before changing the label;
   pass a key to merge repeated edits into one step.
 - **Slow work** (scanning, mounting) goes through `Window.run_async` and must honour the

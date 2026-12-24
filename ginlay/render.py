@@ -3,6 +3,7 @@ printing, so the preview matches the printout. Everything is in points."""
 from __future__ import annotations
 
 import datetime
+import io
 import math
 import re
 from dataclasses import dataclass, field
@@ -12,7 +13,7 @@ import gi
 
 gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
-gi.require_version("Gdk", "3.0")
+gi.require_version("Gdk", "4.0")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gdk, GdkPixbuf, Pango, PangoCairo  # noqa: E402
 
@@ -431,21 +432,27 @@ def _draw_comment(cr, label: Label, panels):
 
 
 # --------------------------------------------------------------------------- items
-_pixbufs: dict[str, GdkPixbuf.Pixbuf | None] = {}
+_pictures: dict[str, cairo.ImageSurface | None] = {}
 
 
-def load_pixbuf(path: str):
-    if path not in _pixbufs:
+def _decode(path: str) -> cairo.ImageSurface:
+    """Any format GdkPixbuf reads, as a Cairo surface (passed through PNG, the one format Cairo reads)."""
+    _ok, png = GdkPixbuf.Pixbuf.new_from_file(path).save_to_bufferv("png", ["compression"], ["1"])
+    return cairo.ImageSurface.create_from_png(io.BytesIO(png))
+
+
+def load_picture(path: str):
+    if path not in _pictures:
         try:
-            _pixbufs[path] = GdkPixbuf.Pixbuf.new_from_file(path)
+            _pictures[path] = _decode(path)
         except Exception:  # noqa: BLE001 - missing/corrupt image: draw a placeholder
-            _pixbufs[path] = None
-    return _pixbufs[path]
+            _pictures[path] = None
+    return _pictures[path]
 
 
 def image_size(path: str):
-    pb = load_pixbuf(path)
-    return (pb.get_width(), pb.get_height()) if pb else None
+    picture = load_picture(path)
+    return (picture.get_width(), picture.get_height()) if picture else None
 
 
 def has_effects(it: Item) -> bool:
@@ -541,36 +548,36 @@ def _draw_text_item(cr, it: Item):
     cr.restore()
 
 
-def _draw_image(cr, path: str, x, y, w, h, item: Item | None = None):
-    if item is not None and has_effects(item):
-        surf = effects_surface(item)
-        if surf is not None:
-            cr.save()
-            cr.translate(x, y)
-            cr.scale(w / surf.get_width(), h / surf.get_height())
-            cr.set_source_surface(surf, 0, 0)
-            cr.get_source().set_filter(cairo.FILTER_BEST)
-            cr.paint()
-            cr.restore()
-            return
-    pb = load_pixbuf(path)
+def _paint_surface(cr, surface, x, y, w, h):
     cr.save()
-    if pb is None:  # placeholder
-        cr.set_source_rgb(0.9, 0.9, 0.9)
-        cr.rectangle(x, y, w, h)
-        cr.fill_preserve()
-        cr.set_source_rgb(0.5, 0.5, 0.5)
-        cr.set_line_width(HAIR)
-        cr.move_to(x, y); cr.line_to(x + w, y + h)
-        cr.move_to(x + w, y); cr.line_to(x, y + h)
-        cr.stroke()
-    else:
-        cr.translate(x, y)
-        cr.scale(w / pb.get_width(), h / pb.get_height())
-        Gdk.cairo_set_source_pixbuf(cr, pb, 0, 0)
-        cr.get_source().set_filter(cairo.FILTER_BEST)
-        cr.paint()
+    cr.translate(x, y)
+    cr.scale(w / surface.get_width(), h / surface.get_height())
+    cr.set_source_surface(surface, 0, 0)
+    cr.get_source().set_filter(cairo.FILTER_BEST)
+    cr.paint()
     cr.restore()
+
+
+def _draw_placeholder(cr, x, y, w, h):
+    cr.save()
+    cr.set_source_rgb(0.9, 0.9, 0.9)
+    cr.rectangle(x, y, w, h)
+    cr.fill_preserve()
+    cr.set_source_rgb(0.5, 0.5, 0.5)
+    cr.set_line_width(HAIR)
+    cr.move_to(x, y); cr.line_to(x + w, y + h)
+    cr.move_to(x + w, y); cr.line_to(x, y + h)
+    cr.stroke()
+    cr.restore()
+
+
+def _draw_image(cr, path: str, x, y, w, h, item: Item | None = None):
+    surface = effects_surface(item) if item is not None and has_effects(item) else None
+    surface = surface or load_picture(path)
+    if surface is None:
+        _draw_placeholder(cr, x, y, w, h)
+    else:
+        _paint_surface(cr, surface, x, y, w, h)
 
 
 def panel_at(panels, px, py):
