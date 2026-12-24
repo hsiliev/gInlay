@@ -62,12 +62,12 @@ def drive(win):
         kids = children(win.ready_box)
         names = [type(w).__name__ for w in kids]
         check("start_screen_layout", names == ["StartIcon", "Label", "Box", "Label"] and not kids[3].get_visible(), names)
-        check("refresh_tooltip", row[1].get_tooltip_text() == "Refresh", row[1].get_tooltip_text())
         check("start_title", "Ready to Scan" in kids[1].get_label() and kids[1].get_use_markup())
         row = children(kids[2])
         check("selector_and_refresh_row", isinstance(row[0], Gtk.MenuButton) and isinstance(row[1], Gtk.Button)
               and row[1].get_action_name() == "win.refresh-drives" and row[0].has_css_class("start-selector")
               and row[1].has_css_class("start-refresh"))
+        check("refresh_tooltip", row[1].get_tooltip_text() == "Refresh", row[1].get_tooltip_text())
         pump()
         icon = kids[0]; srf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 112, 112); icon.on_draw(icon, cairo.Context(srf), 112, 112); srf.flush()
         px = lambda x, y: tuple(bytes(srf.get_data())[y * srf.get_stride() + x * 4:][:4])
