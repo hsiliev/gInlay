@@ -237,7 +237,7 @@ class Window(Gtk.ApplicationWindow):
         self.source_button.add_css_class("start-selector")
         self.source_button.set_size_request(260, -1)
         refresh = icon_button("view-refresh-symbolic", action_name="win.refresh-drives",
-                              tooltip_text="Look for drives again (F5)")
+                              tooltip_text="Refresh")
         refresh.add_css_class("start-refresh")
         self.start_row = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
         self.start_row.append(self.source_button)

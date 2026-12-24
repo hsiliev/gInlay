@@ -62,6 +62,7 @@ def drive(win):
         kids = children(win.ready_box)
         names = [type(w).__name__ for w in kids]
         check("start_screen_layout", names == ["StartIcon", "Label", "Box", "Label"] and not kids[3].get_visible(), names)
+        check("refresh_tooltip", row[1].get_tooltip_text() == "Refresh", row[1].get_tooltip_text())
         check("start_title", "Ready to Scan" in kids[1].get_label() and kids[1].get_use_markup())
         row = children(kids[2])
         check("selector_and_refresh_row", isinstance(row[0], Gtk.MenuButton) and isinstance(row[1], Gtk.Button)
