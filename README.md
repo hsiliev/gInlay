@@ -31,7 +31,7 @@ Like a document scanner: gInlay opens on a start screen with a drive selector. P
 optical drive (or *Choose folder…*) and press **Scan** in the header bar; it works out whether
 the disc and builds the label from its files. While scanning, Scan turns
 into a red **Stop** button. **Empty label** opens the editor without scanning anything.
-The gear holds the scan options only: folder levels, folders only, look inside zip/tar
+The ⋮ button next to it holds the scan options only: folder levels, folders only, look inside zip/tar
 archives. In the editor the header has **New label**
 (back to the start screen), **Save** and **Print**; the menu has Open and Quit.
 

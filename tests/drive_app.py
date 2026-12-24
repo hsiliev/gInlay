@@ -80,8 +80,9 @@ def drive(win):
               and win.scan_btn.text_label.get_text() == "Scan" and win.empty_btn.text_label.get_text() == "Empty label")
         check("ready_header_buttons", all(b.get_visible() for b in win.ready_only) and not any(b.get_visible() for b in win.editor_only),
               ([b.get_visible() for b in win.ready_only], [b.get_visible() for b in win.editor_only]))
-        at = [bounds(b, hdr).get_x() for b in (win.scan_btn, win.empty_btn, win.gear)]
-        check("header_order", at == sorted(at), at)
+        at = [bounds(b, hdr).get_x() for b in (win.scan_btn, win.gear, win.empty_btn)]
+        check("scan_settings_next_to_scan", at == sorted(at) and win.gear.get_icon_name() == "view-more-symbolic",
+              (at, win.gear.get_icon_name()))
         # a refresh (what happens when the window regains focus) must keep the user's choice
         win.folder = TREE; win.reload_drives(); win.set_source("folder"); win.on_active_changed(); win.reload_drives()
         check("refresh_keeps_selection", win._source_id == "folder" and chosen() == "folder"

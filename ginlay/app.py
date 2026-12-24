@@ -183,9 +183,9 @@ class Window(Gtk.ApplicationWindow):
         self.stop_btn = labeled_button(None, "Stop", spinner=True, action_name="win.stop",
                                        tooltip_text="Stop scanning", visible=False)
         self.stop_btn.add_css_class("destructive-action")
-        self.gear = Gtk.MenuButton(icon_name="emblem-system-symbolic", popover=self._build_settings_popover(),
+        self.gear = Gtk.MenuButton(icon_name="view-more-symbolic", popover=self._build_settings_popover(),
                                    tooltip_text="Scan settings")
-        for w in (self.scan_btn, self.empty_btn, self.new_btn, self.stop_btn, self.gear):
+        for w in (self.scan_btn, self.stop_btn, self.gear, self.empty_btn, self.new_btn):
             hb.pack_start(w)
         self.ready_only = [self.scan_btn, self.empty_btn, self.gear]
         hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self._build_menu(), tooltip_text="Menu"))
