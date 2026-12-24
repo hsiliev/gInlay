@@ -327,7 +327,7 @@ class EntriesDialog(Dialog):
                 at = len(L.entries) - 1
             else:
                 ref = L.entries[i]
-                at = L.block_end(i) if ref.is_dir and ref.open else i + 1
+                at = L.block_end(i)         # never between a closed folder and what it holds
                 e.depth = ref.depth + (1 if ref.is_dir and ref.open else 0)
                 L.entries.insert(at, e)
             self._changed(at)

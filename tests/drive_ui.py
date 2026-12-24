@@ -456,6 +456,8 @@ def dialog_checks(win):
     after = dlg.rows()
     check("unchanged_rows_kept", [r.index for r in after] == [0, 1, 3] and after[0] is before[0] and after[2] is before[3])
     answer(dlg.on_add(), OK)                   # "z" is not selected any more, the closed folder is
+    got = [(e.name, e.depth) for e in win.label.entries]
+    check("add_after_closed_folder", got == [("a", 0), ("d", 0), ("in", 1), ("New file", 0), ("z", 0)], got)
     dlg.select(None)
     answer(dlg.on_add(), OK)
     check("added_at_end_is_selected", dlg.selected() == len(win.label.entries) - 1, dlg.selected())
