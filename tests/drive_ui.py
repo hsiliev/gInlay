@@ -1,7 +1,7 @@
 """Dev check: the parts of the window that sit behind dialogs, menus and drives. Modal dialogs are
 answered by stand-ins. Needs a display."""
 import scratch  # noqa: F401 - removes temporary files at exit
-import os, sys, tempfile, time
+import os, sys, tempfile, time, types
 os.environ["GINLAY_CONFIG"] = tempfile.mkdtemp()   # never touch the real preferences
 import cairo
 import gi
@@ -9,8 +9,10 @@ gi.require_version("Gtk", "4.0"); gi.require_version("Gdk", "4.0")
 from gi.repository import Gtk, Gdk, Gio, GLib, GObject
 from ginlay import drives
 from ginlay.app import App, Window
-from ginlay.dialogs import Dragged, EntriesDialog, EntryDialog, TextDialog
+from ginlay.dialogs import Dialog, Dragged, EffectsDialog, EntriesDialog, EntryDialog, TextDialog
 from ginlay.model import Entry, Item
+from ginlay.render import build_panels, capacity, page_count
+from ginlay.widgets import Choice, CommentEditor
 
 OK, CANCEL, APPLY = "OK", "Cancel", "Apply"
 CONTEXT = GLib.MainContext.default()
@@ -278,6 +280,198 @@ def source_checks(win):
         drives.list_drives, drives.inspect, drives.mount = real
 
 
+def close(*pairs):
+    return all(abs(a - b) < 1e-6 for a, b in pairs)
+
+
+def mouse_checks(win):
+    """Moving and resizing with the mouse, with and without Shift."""
+    it = Item(text="box", x=2, y=2, w=2, h=1)
+    win.label.items, win.selected, win.page = [it], None, 0
+    draw = cairo.Context(cairo.ImageSurface(cairo.FORMAT_RGB24, 800, 1000))
+    win.on_draw(win.area, draw, 800, 1000)
+    px = lambda x, y: (win.offset[0] + x * win.scale * 72, win.offset[1] + y * win.scale * 72)
+    check("item_edges", win.item_at(2, 2) is it and win.item_at(4, 3) is it and win.item_at(1.99, 2.5) is None
+          and win.item_at(2.5, 3.01) is None and win.item_at(4.01, 2.5) is None and win.item_at(2.5, 1.99) is None)
+    hs = 9 / (win.scale * 72)
+    check("handle_area", win.in_handle(it, 4, 3) and win.in_handle(it, 4 - hs, 3 - hs)
+          and not win.in_handle(it, 4 - hs * 1.1, 3) and not win.in_handle(it, 4, 3 - hs * 1.1)
+          and not win.in_handle(it, 4.01, 3) and not win.in_handle(it, 4, 3.01))
+
+    def drag(start, end, state=0):
+        it.x, it.y, it.w, it.h = 2, 2, 2, 1
+        win.on_press(*px(*start))
+        win.on_motion(*px(*end), state)
+        win.on_release()
+    shift = Gdk.ModifierType.SHIFT_MASK
+    n = len(win.undo_stack)
+    drag((2.5, 2.5), (2.501, 2.5))
+    check("tiny_move_ignored", it.x == 2 and len(win.undo_stack) == n)
+    drag((2.5, 2.5), (3.5, 2.7), shift)
+    check("shift_move_horizontal", close((it.x, 3), (it.y, 2)), (it.x, it.y))
+    drag((2.5, 2.5), (2.7, 3.5), shift)
+    check("shift_move_vertical", close((it.x, 2), (it.y, 3)), (it.x, it.y))
+    drag((3.99, 2.99), (4.99, 3.19))
+    check("resize_free", close((it.w, 3), (it.h, 1.2)), (it.w, it.h))
+    drag((3.99, 2.99), (4.99, 3.19), shift)
+    check("shift_resize_keeps_shape", close((it.w, 3), (it.h, 1.5)), (it.w, it.h))
+    drag((3.99, 2.99), (0, 0))
+    check("resize_minimum", close((it.w, 0.1), (it.h, 0.1)), (it.w, it.h))
+
+    # the drag gesture reports offsets from where it started
+    it.x, it.y, it.w, it.h = 2, 2, 2, 1
+    x, y = px(2.5, 2.5)
+    win.on_press(x, y)
+    gesture = types.SimpleNamespace(get_start_point=lambda: (True, x, y), get_current_event_state=lambda: 0)
+    win._on_drag_update(gesture, win.scale * 72, win.scale * 36)
+    win.on_release()
+    check("gesture_offsets", close((it.x, 3), (it.y, 2.5)), (it.x, it.y))
+
+    tips = []
+    tooltip = types.SimpleNamespace(set_text=tips.append)
+    check("text_tooltip", win.on_query_tooltip(win.area, *px(it.x + 0.1, it.y + 0.1), False, tooltip)
+          and tips[-1].endswith("double-click edits"), tips)
+    it.kind = "image"
+    win.on_query_tooltip(win.area, *px(it.x + 0.1, it.y + 0.1), False, tooltip)
+    check("image_tooltip", tips[-1].endswith("right-click for more"), tips)
+
+
+def placement_checks(win):
+    """New and centred items sit in the middle of the first panel."""
+    p = build_panels(win.label)[0]
+    cx, cy = (p.x + p.w / 2) / 72, (p.y + p.h / 2) / 72
+    centred = lambda it: close((it.x + it.w / 2, cx), (it.y + it.h / 2, cy))
+    png = os.path.join(tempfile.mkdtemp(), "wide.png")
+    cairo.ImageSurface(cairo.FORMAT_ARGB32, 960, 480).write_to_png(png)
+    win.label.items = []
+    win.insert_image(png)
+    it = win.label.items[0]
+    check("big_image_shrunk_and_centred", close((it.w, 3), (it.h, 1.5)) and centred(it), (it.x, it.y, it.w, it.h))
+    errors.clear()
+    win.insert_image(png + ".missing")
+    check("unreadable_image", errors and errors[0].startswith("Cannot read image") and len(win.label.items) == 1, errors)
+    answer(win.on_insert_text(), OK)
+    check("text_centred", centred(win.label.items[-1]))
+    it.x, it.y = p.x / 72, p.y / 72
+    win.center_item(it)
+    check("center_item", centred(it), (it.x, it.y))
+    front = build_panels(win.label)[1]
+    it.w, it.h = 1, 0.5
+    it.x, it.y = front.x / 72 + 0.1, front.y / 72 + 0.1
+    win.center_item(it)
+    check("center_on_its_panel", close((it.y + it.h / 2, (front.y + front.h / 2) / 72)), it.y)
+    check("layer_menu_text", "Place below the text" in dict(win.item_commands(it)))
+    it.layer = "below"
+    check("layer_menu_text_below", "Place above the text" in dict(win.item_commands(it)))
+
+
+def sheet_checks(win):
+    """Sheet navigation and what is enabled where."""
+    win.show_editor()
+    win.label.items, win.label.entries = [], [Entry(f"f{i}") for i in range(capacity(win.label) * 3)]
+    win.page = 0
+    win.refresh()
+    pages = page_count(win.label)
+    on = lambda name: win.actions[name].get_enabled()
+    at = lambda: (win.sheet_label.get_text(), on("prev-sheet"), on("next-sheet"))
+    check("first_sheet", pages > 1 and at() == (f"Sheet 1 of {pages}", False, True), at())
+    win.activate_action("win.next-sheet", None)
+    check("second_sheet", at() == (f"Sheet 2 of {pages}", True, pages > 2), at())
+    win.activate_action("win.prev-sheet", None)
+    win.go_page(-1)
+    check("not_before_first", win.page == 0)
+    win.go_page(99)
+    check("not_after_last", win.page == pages - 1 and at()[2] is False, win.page)
+    win.label.entries = []
+    win.refresh()
+    check("page_follows_content", win.page == 0 and at() == ("", False, False), at())
+
+
+def focus_and_rescan_checks(win):
+    looked = []
+    win.reload_drives = lambda: looked.append(1)
+    win.is_active = lambda: True
+    win.stack.set_visible_child_name("ready")
+    win.on_active_changed()
+    win.busy = True; win.on_active_changed(); win.busy = False
+    win.stack.set_visible_child_name("editor"); win.on_active_changed()
+    win.stack.set_visible_child_name("ready")
+    win.is_active = lambda: False; win.on_active_changed()
+    check("looks_for_drives_only_when_idle_on_start", len(looked) == 1, len(looked))
+    del win.reload_drives, win.is_active
+
+    scanned = []
+    win.scan_path_async = scanned.append
+    folder = tempfile.mkdtemp()
+    win.label.root = ""
+    win.c_folders.set_active(True)
+    win.label.root = folder + "/gone"
+    win.c_folders.set_active(False)
+    win.label.root = folder
+    win.busy = True; win.c_folders.set_active(True); win.busy = False
+    win.c_folders.set_active(False)
+    check("options_rescan_the_folder", scanned == [folder], scanned)
+    del win.scan_path_async
+
+
+def open_checks(win):
+    path = os.path.join(tempfile.mkdtemp(), "o.ginlay")
+    win.path = path
+    win.label.spine_text = "Opened"
+    win.save_to(path)
+    win.on_new(); pump()
+    app = win.get_application()
+    app.do_open([Gio.File.new_for_path(path)], 1, "")
+    check("open_from_command_line", win.label.spine_text == "Opened" and app.get_windows() == [win])
+    App.do_activate(app)
+    check("activate_reuses_window", app.get_windows() == [win])
+
+
+def dialog_checks(win):
+    answers = []
+    d = Dialog(win, "t", True, answers.append)
+    d.respond(True); d.close(); pump()
+    d = Dialog(win, "t", True, answers.append)
+    d.present(); d.close(); pump()
+    check("answered_once", answers == [True, False], answers)
+
+    check("unknown_choice_is_first", Choice([("a", "A"), ("b", "B")], "zz").get_key() == "a")
+
+    it = Item(text="x")
+    d = TextDialog(win, it)
+    d.view.get_buffer().set_text("y" * 9000)
+    d.accept()
+    check("text_is_limited", len(it.text) == 8192, len(it.text))
+    d = EffectsDialog(win, Item(kind="image", brightness=0.3, contrast=-0.4))
+    check("effect_sliders", close((d.br.get_value(), 30), (d.co.get_value(), -40)))
+    d.co.set_value(20)
+    check("contrast_applied", close((d.item.contrast, 0.2), (d.item.brightness, 0.3)))
+    d.destroy()
+
+    # rows that did not change are kept, so the list does not jump
+    win.label.entries = [Entry("a"), Entry("d", True), Entry("in", depth=1), Entry("z")]
+    dlg = EntriesDialog(win)
+    before = dlg.rows()
+    dlg.toggle(1)
+    after = dlg.rows()
+    check("unchanged_rows_kept", [r.index for r in after] == [0, 1, 3] and after[0] is before[0] and after[2] is before[3])
+    answer(dlg.on_add(), OK)                   # "z" is not selected any more, the closed folder is
+    dlg.select(None)
+    answer(dlg.on_add(), OK)
+    check("added_at_end_is_selected", dlg.selected() == len(win.label.entries) - 1, dlg.selected())
+    dlg.destroy()
+
+    ce = CommentEditor()
+    changes = []
+    ce.connect("changed", lambda *_: changes.append(ce.get_text()))
+    ce.set_text("abc %files% def")
+    check("loading_reports_once", changes == ["abc %files% def"], changes)
+    start, end = ce.buffer.get_start_iter(), ce.buffer.get_iter_at_offset(3)
+    ce.buffer.select_range(start, end)
+    ce.insert_macro("folders")
+    check("macro_replaces_selection", ce.get_text() == "%folders% %files% def", ce.get_text())
+
+
 class T(App):
     def __init__(self):
         super().__init__()
@@ -288,7 +482,8 @@ class T(App):
         win.error = errors.append
         try:
             win.present(); win.show_editor(); pump()
-            for part in (entries_checks, item_checks, file_checks, source_checks):
+            for part in (entries_checks, item_checks, file_checks, source_checks, mouse_checks, placement_checks,
+                         sheet_checks, focus_and_rescan_checks, dialog_checks, open_checks):
                 part(win)
         except Exception:
             import traceback

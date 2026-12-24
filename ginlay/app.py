@@ -880,7 +880,6 @@ class Window(Gtk.ApplicationWindow):
 
     def apply_scan_result(self, path, entries, free, name=""):
         self.snapshot()
-        self.label.spine_text = self.label.spine_text if self.label.root == path else self.label.spine_text
         apply_scan(self.label, path, entries, free, name)
         self.load_into_ui()
         if self.entries_dlg:
