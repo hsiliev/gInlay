@@ -13,7 +13,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import drives, jobs  # noqa: E402
+from . import __version__, drives, jobs  # noqa: E402
 from .jobs import Cancelled  # noqa: E402
 from .prefs import Prefs  # noqa: E402
 from .widgets import Choice, FormatSwitcher, add_css, icon_button, install_css, margins  # noqa: E402
@@ -149,7 +149,7 @@ class Window(Gtk.ApplicationWindow):
             ("redo", self.redo, "<Control>y"), ("insert-text", self.on_insert_text, "<Control>t"),
             ("insert-image", self.on_insert_image, "<Control>i"), ("entries", self.on_entries, None),
             ("prev-sheet", lambda *_: self.go_page(-1), "Page_Up"), ("next-sheet", lambda *_: self.go_page(1), "Page_Down"),
-            ("refresh-drives", lambda *_: self.reload_drives(), "F5"), ("preferences", self.on_preferences, "<Control>comma"), ("quit", lambda *_: self.close(), "<Control>q"),
+            ("refresh-drives", lambda *_: self.reload_drives(), "F5"), ("preferences", self.on_preferences, "<Control>comma"), ("about", self.on_about, None), ("quit", lambda *_: self.close(), "<Control>q"),
         )
         for name, fn, accel in table:
             act = Gio.SimpleAction.new(name, None)
@@ -164,9 +164,13 @@ class Window(Gtk.ApplicationWindow):
         self.actions["source"] = source
 
     def _build_menu(self):
-        menu = Gio.Menu()      # one flat list: sections would draw separator lines
-        for text, action in (("Open…", "win.open"), ("Preferences", "win.preferences"), ("Quit", "win.quit")):
-            menu.append(text, action)
+        menu = Gio.Menu()      # each section is set apart by a separator line
+        for rows in ((("Open…", "win.open"), ("Preferences", "win.preferences")),
+                     (("About gInlay", "win.about"),), (("Quit", "win.quit"),)):
+            section = Gio.Menu()
+            for text, action in rows:
+                section.append(text, action)
+            menu.append_section(None, section)
         return menu
 
     def _build_header(self):
@@ -966,6 +970,18 @@ class Window(Gtk.ApplicationWindow):
             return
         self.prefs_dlg = PreferencesDialog(self)
         self.prefs_dlg.connect("destroy", lambda *_: setattr(self, "prefs_dlg", None))
+
+    def on_about(self, *_):
+        about = Gtk.AboutDialog(transient_for=self, modal=True, program_name="gInlay", version=__version__,
+                                logo_icon_name="org.ginlay.GInlay", comments="CD/DVD label designer and printer",
+                                copyright="Copyright 2026 Hristo Iliev", license_type=Gtk.License.APACHE_2_0,
+                                website="https://github.com/hsiliev/gInlay")
+        about.present()
+        name = about.get_focus()
+        if isinstance(name, Gtk.Label):     # GTK focuses the program name, which selects all of it
+            name.select_region(0, 0)
+            about.set_focus(None)
+        return about
 
     def on_print(self, *_):
         op = Gtk.PrintOperation()

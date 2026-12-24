@@ -96,8 +96,15 @@ def drive(win):
         check("undo_redo_centred", [b.get_action_name() for b in children(win.centre)] == ["win.undo", "win.redo"]
               and not win.status.is_ancestor(win.centre))
         m = win._build_menu()
-        check("menu_flat_no_separators", m.get_n_items() == 3 and all(m.get_item_link(i, "section") is None for i in range(3)),
-              m.get_n_items())
+        sections = [m.get_item_link(i, "section") for i in range(m.get_n_items())]
+        rows = [[s.get_item_attribute_value(j, "action", None).get_string() for j in range(s.get_n_items())]
+                for s in sections]
+        check("menu_sections", rows == [["win.open", "win.preferences"], ["win.about"], ["win.quit"]], rows)
+        about = win.on_about(); pump()
+        check("about", about.get_program_name() == "gInlay" and about.get_transient_for() is win, about.get_version())
+        picked = [w for w in [about.get_focus()] if isinstance(w, Gtk.Label) and w.get_selection_bounds()[0]]
+        check("about_nothing_selected", not picked, [w.get_label() for w in picked])
+        about.destroy(); pump()
         # --- Files and folders, Text and Image live in the sidebar, not the bottom bar
         names = [b.text_label.get_text() for b in win.tool_buttons]
         check("tools_in_sidebar", names == ["Files and folders", "Add text", "Add image"]

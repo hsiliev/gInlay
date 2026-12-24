@@ -7,6 +7,7 @@ R="build/ginlay_${V}_all"
 rm -rf build
 mkdir -p "$R/usr/share/icons/hicolor/scalable/apps" "$R/DEBIAN" "$R/usr/lib/ginlay" "$R/usr/bin" "$R/usr/share/applications"
 cp -r ginlay main.py "$R/usr/lib/ginlay/"
+sed -i "s/^__version__ = \"dev\"/__version__ = \"$V\"/" "$R/usr/lib/ginlay/ginlay/__init__.py"
 find "$R" -name __pycache__ -prune -exec rm -rf {} +
 printf '#!/bin/sh\nexec /usr/bin/python3 /usr/lib/ginlay/main.py "$@"\n' > "$R/usr/bin/ginlay"
 chmod 755 "$R/usr/bin/ginlay"
