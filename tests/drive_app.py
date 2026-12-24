@@ -89,7 +89,7 @@ def drive(win):
         check("refresh_keeps_selection", win._source_id == "folder" and chosen() == "folder"
               and win.source_button.get_label().startswith("Folder: "), (win._source_id, chosen()))
         win.folder = None; win.reload_drives()
-        check("ready_chrome", not win.new_btn.get_visible() and win.gear.get_visible())
+        check("ready_chrome", not win.back_btn.get_visible() and win.gear.get_visible())
         # --- initials: edits reach the label; clicking the row name focuses the field; tooltip only over items
         check("export_gone_from_menu", "export" not in set(win.actions))
         check("no_tooltip_on_empty", not win.on_query_tooltip(win.area, 5, 5, False, type("T", (), {"set_text": lambda *_: None})()))
@@ -167,8 +167,7 @@ def drive(win):
         win.do_scan(TREE)
         pump()
         check("scan_opens_editor", win.stack.get_visible_child_name() == "editor" and win.actions["save"].get_enabled())
-        check("new_label_icon_text_gap", gap(win.new_btn) >= ICON_GAP, gap(win.new_btn))
-        check("editor_chrome", win.new_btn.get_visible() and win.new_btn.text_label.get_text() == "New label"
+        check("editor_chrome", win.back_btn.get_visible() and win.back_btn.get_icon_name() == "go-previous-symbolic"
               and not any(b.get_visible() for b in win.ready_only) and all(b.get_visible() for b in win.editor_only))
         check("sheet_label_hidden_for_one_sheet", win.sheet_label.get_text() == "")
         check("scan", len(L.visible_entries()) == 16)

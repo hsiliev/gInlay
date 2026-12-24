@@ -178,18 +178,18 @@ class Window(Gtk.ApplicationWindow):
         self.scan_btn.add_css_class("scan-button")
         self.empty_btn = labeled_button("document-new-symbolic", "Empty label", action_name="win.blank",
                                         tooltip_text="Design a label without scanning anything")
-        self.new_btn = labeled_button("document-new-symbolic", "New label", action_name="win.new",
-                                      tooltip_text="Start a new label (Ctrl+N)")
+        self.back_btn = icon_button("go-previous-symbolic", action_name="win.new",
+                                    tooltip_text="Back to the start screen")
         self.stop_btn = labeled_button(None, "Stop", spinner=True, action_name="win.stop",
                                        tooltip_text="Stop scanning", visible=False)
         self.stop_btn.add_css_class("destructive-action")
         self.gear = Gtk.MenuButton(icon_name="view-more-symbolic", popover=self._build_settings_popover(),
                                    tooltip_text="Scan settings")
-        for w in (self.scan_btn, self.stop_btn, self.gear, self.empty_btn, self.new_btn):
+        for w in (self.scan_btn, self.stop_btn, self.gear, self.empty_btn, self.back_btn):
             hb.pack_start(w)
         self.ready_only = [self.scan_btn, self.empty_btn, self.gear]
         hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self._build_menu(), tooltip_text="Menu"))
-        self.editor_only = [self.new_btn]
+        self.editor_only = [self.back_btn]
         for icon, action, tip in (("document-print-symbolic", "win.print", "Print… (Ctrl+P)"),
                                   ("document-save-symbolic", "win.save", "Save (Ctrl+S)")):
             b = icon_button(icon, action_name=action, tooltip_text=tip)

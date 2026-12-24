@@ -32,8 +32,8 @@ optical drive (or *Choose folder…*) and press **Scan** in the header bar; it w
 the disc and builds the label from its files. While scanning, Scan turns
 into a red **Stop** button. **Empty label** opens the editor without scanning anything.
 The ⋮ button next to it holds the scan options only: folder levels, folders only, look inside zip/tar
-archives. In the editor the header has **New label**
-(back to the start screen), **Save** and **Print**; the menu has Open and Quit.
+archives. In the editor the header has **<** (back to the start
+screen), **Save** and **Print**; the menu has Open and Quit.
 
 The editor shows the label exactly as it prints (same drawing code) and has, below the
 preview, Undo / Redo, **Text**, **Image**, **Files and folders**, and sheet navigation.
